@@ -38,11 +38,11 @@ jobs:
           [ $rc -eq 0 ] || [ $rc -eq 124 ]
       - name: Pack the compiled files
         id: pack
-        if: ${{ !cancelled() && steps.compile.outputs.rc != '' }}
+        if: ${{ !cancelled() && steps.compile.outputs.rc != '' && steps.compile.outputs.rc != '3' }}
         run: |
           cd chromium/src
           sudo swapoff -a; sudo rm -f /swap-build
-          tar --exclude='siso_trace*' --exclude='*.log' -I 'zstd -T0 -3' -cf /tmp/state.tar.zst out/Default
+          tar --format=posix --exclude='siso_trace*' --exclude='*.log' -I 'zstd -T0 -3' -cf /tmp/state.tar.zst out/Default
           ls -lh /tmp/state.tar.zst
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
@@ -53,3 +53,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: steps.compile.outputs.done == 'true'
         with: { name: apk, path: chromium/src/out/Default/apks/ChromePublic.apk, compression-level: 0 }
+      - name: Put the APK in a test release
+        if: steps.compile.outputs.done == 'true'
+        run: |
+          source versions.sh
+          cp chromium/src/out/Default/apks/ChromePublic.apk "Search-r$RELEASE.apk"
+          gh release delete "r$RELEASE" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "r$RELEASE" "Search-r$RELEASE.apk" --prerelease --target "$GITHUB_SHA" --title "Search for Android, release $RELEASE (test)" --notes "A test build on Chromium $VERSION."
