@@ -1,0 +1,55 @@
+name: stage
+on:
+  workflow_call:
+    inputs:
+      n: { type: string, required: true }
+    outputs:
+      done: { value: "${{ jobs.stage.outputs.done }}" }
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    outputs:
+      done: ${{ steps.compile.outputs.done }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> $GITHUB_ENV
+      - uses: actions/checkout@v5
+      - name: Get the source ready
+        run: bash ci/prepare.sh
+      - name: Carry on from the last job
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=state&per_page=50" --jq '[.artifacts[]|select(.expired|not)]|sort_by(.created_at)|last|.id // empty')
+          [ -n "$id" ] || { echo "No earlier work. Starting from nothing."; exit 0; }
+          cd chromium/src
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/state.zip
+          ls -lh /tmp/state.zip
+          unzip -p /tmp/state.zip state.tar.zst | tar -I 'zstd -T0' -xf -
+          rm /tmp/state.zip
+          du -sh out/Default
+      - name: Compile
+        id: compile
+        run: |
+          rc=0; bash ci/compile.sh || rc=$?
+          echo "rc=$rc" >> $GITHUB_OUTPUT
+          if [ $rc -eq 0 ]; then echo "done=true" >> $GITHUB_OUTPUT; fi
+          [ $rc -eq 0 ] || [ $rc -eq 124 ]
+      - name: Pack the compiled files
+        id: pack
+        if: ${{ !cancelled() && steps.compile.outputs.rc != '' }}
+        run: |
+          cd chromium/src
+          sudo swapoff -a; sudo rm -f /swap-build
+          tar --exclude='siso_trace*' --exclude='*.log' -I 'zstd -T0 -3' -cf /tmp/state.tar.zst out/Default
+          ls -lh /tmp/state.tar.zst
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        with: { name: state, path: /tmp/state.tar.zst, compression-level: 0, retention-days: 5, overwrite: true }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: "log-${{ inputs.n }}", path: /tmp/build.log, if-no-files-found: ignore, retention-days: 5 }
+      - uses: actions/upload-artifact@v4
+        if: steps.compile.outputs.done == 'true'
+        with: { name: apk, path: chromium/src/out/Default/apks/ChromePublic.apk, compression-level: 0 }

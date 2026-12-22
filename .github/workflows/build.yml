@@ -1,0 +1,65 @@
+name: build
+
+# Chromium takes longer to compile than one job may run, so each job carries on where the last one stopped.
+# Push to the build branch to start it.
+on:
+  push:
+    branches: [build]
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+jobs:
+  s1:
+    uses: ./.github/workflows/stage.yml
+    with: { n: "1" }
+  s2:
+    needs: s1
+    if: needs.s1.outputs.done != 'true'
+    uses: ./.github/workflows/stage.yml
+    with: { n: "2" }
+  s3:
+    needs: s2
+    if: needs.s2.outputs.done != 'true'
+    uses: ./.github/workflows/stage.yml
+    with: { n: "3" }
+  s4:
+    needs: s3
+    if: needs.s3.outputs.done != 'true'
+    uses: ./.github/workflows/stage.yml
+    with: { n: "4" }
+  s5:
+    needs: s4
+    if: needs.s4.outputs.done != 'true'
+    uses: ./.github/workflows/stage.yml
+    with: { n: "5" }
+  s6:
+    needs: s5
+    if: needs.s5.outputs.done != 'true'
+    uses: ./.github/workflows/stage.yml
+    with: { n: "6" }
+  s7:
+    needs: s6
+    if: needs.s6.outputs.done != 'true'
+    uses: ./.github/workflows/stage.yml
+    with: { n: "7" }
+  s8:
+    needs: s7
+    if: needs.s7.outputs.done != 'true'
+    uses: ./.github/workflows/stage.yml
+    with: { n: "8" }
+  s9:
+    needs: s8
+    if: needs.s8.outputs.done != 'true'
+    uses: ./.github/workflows/stage.yml
+    with: { n: "9" }
+  s10:
+    needs: s9
+    if: needs.s9.outputs.done != 'true'
+    uses: ./.github/workflows/stage.yml
+    with: { n: "10" }
