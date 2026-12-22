@@ -1,6 +1,7 @@
 #!/bin/bash
 # What makes this Search. Runs in chromium/src after titanium.sh.
 set -e
+source $SCRIPT_DIR/versions.sh
 
 # Every step checks that it changed something, so a new Chromium version can't drop one silently.
 change() { # file, sed expression
@@ -33,3 +34,51 @@ done
 # ---- Address bar at the bottom ----
 BAR=chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/settings/AddressBarPreference.java
 change $BAR '/int DEFAULT_POSITION_AND_SOURCE =$/{n;s|TOP_SETTINGS|BOTTOM_SETTINGS|}'
+
+# ---- Greys, and no colours taken from the wallpaper ----
+python3 $SCRIPT_DIR/ci/greys.py ui/android/java/res/values/color_palette.xml
+change chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCompatActivity.java '/protected boolean shouldApplyDynamicColors() {/{n;s|true|false|}'
+change chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java '/protected boolean shouldApplyDynamicColors() {/{n;s|!isIncognitoWindow()|false|}'
+change chrome/android/java/src/org/chromium/chrome/browser/document/ChromeLauncherActivity.java '/DynamicColors/d'
+
+# ---- Search's mark on the start page ----
+mkdir -p chrome/android/java/res/drawable; cp $SCRIPT_DIR/src/res/drawable/search_mark.xml chrome/android/java/res/drawable/search_mark.xml
+change chrome/android/chrome_java_resources.gni 's|^  "java/res/drawable/acute_24dp.xml",|&\n  "java/res/drawable/search_mark.xml",|'
+change chrome/android/java/res/layout/new_tab_page_layout.xml '/<!-- Search box -->/i\
+    <ImageView\
+        android:layout_width="96dp"\
+        android:layout_height="43.5dp"\
+        android:layout_gravity="center_horizontal"\
+        android:layout_marginTop="72dp"\
+        android:importantForAccessibility="no"\
+        android:src="@drawable/search_mark" />\
+'
+
+# ---- "yt cats", and pages by name, in the address bar ----
+cp $SCRIPT_DIR/src/omnibox/site_search.inc components/omnibox/browser/search_app_sites.inc
+B=components/omnibox/browser/builtin_provider.cc
+change $B 's|^const int BuiltinProvider::kRelevance = 860;|#include "components/omnibox/browser/search_app_sites.inc"\n\n&|'
+change $B 's|^  if (input.type() != metrics::OmniboxInputType::QUERY) {|  search_app::AddMatches(this, input, \&matches_);\n  if (!matches_.empty()) {\n    return;\n  }\n\n&|'
+
+# ---- Updates from GitHub ----
+mkdir -p chrome/android/java/src/org/chromium/chrome/browser/search_app
+sed "s|@@RELEASE@@|$RELEASE|" $SCRIPT_DIR/src/java/SearchUpdates.java > chrome/android/java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java
+change chrome/android/chrome_java_sources.gni 's|^  "java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java",|&\n  "java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java",|'
+change chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java 's|^            super.finishNativeInitialization();|&\n            if (!isIncognitoWindow()) {\n                org.chromium.chrome.browser.search_app.SearchUpdates.checkDaily(this, url -> getTabCreator(false).launchUrl(url, TabLaunchType.FROM_CHROME_UI));\n            }|'
+change chrome/android/java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java '/^        p = findPreference(PREF_LEGAL_INFORMATION);/i\
+        Preference updates = new Preference(requireContext());\
+        updates.setTitle("Check for updates");\
+        updates.setSummary("Release " + org.chromium.chrome.browser.search_app.SearchUpdates.RELEASE);\
+        updates.setOnPreferenceClickListener(\
+                pref -> {\
+                    Context context = requireContext();\
+                    org.chromium.chrome.browser.search_app.SearchUpdates.check(\
+                            getActivity(),\
+                            url -> context.startActivity(\
+                                    new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))\
+                                            .setPackage(context.getPackageName())),\
+                            /* quiet= */ false);\
+                    return true;\
+                });\
+        getPreferenceScreen().addPreference(updates);\
+'
