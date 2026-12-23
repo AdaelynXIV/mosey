@@ -22,12 +22,17 @@ jobs:
       - name: Carry on from the last job
         run: |
           id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=state&per_page=50" --jq '[.artifacts[]|select(.expired|not)]|sort_by(.created_at)|last|.id // empty')
-          [ -n "$id" ] || { echo "No earlier work. Starting from nothing."; exit 0; }
+          if [ -n "$id" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/state.zip
+            unzip -p /tmp/state.zip state.tar.zst > /tmp/state.tar.zst
+            rm /tmp/state.zip
+          else
+            bash ci/keep.sh restore /tmp/state.tar.zst || { echo "No earlier work. Starting from nothing."; exit 0; }
+          fi
+          ls -lh /tmp/state.tar.zst
           cd chromium/src
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/state.zip
-          ls -lh /tmp/state.zip
-          unzip -p /tmp/state.zip state.tar.zst | tar -I 'zstd -T0' -xf -
-          rm /tmp/state.zip
+          tar -I 'zstd -T0' -xf /tmp/state.tar.zst
+          rm /tmp/state.tar.zst
           du -sh out/Default
       - name: Compile
         id: compile
@@ -65,3 +70,7 @@ jobs:
           cp chromium/src/out/Default/apks/ChromePublic.apk "Search-r$RELEASE.apk"
           gh release delete "r$RELEASE" --yes --cleanup-tag 2>/dev/null || true
           gh release create "r$RELEASE" "Search-r$RELEASE.apk" --latest --target "$GITHUB_SHA" --title "Search for Android, release $RELEASE" --notes-file RELEASE_NOTES.md
+      - name: Keep the compiled files for good
+        if: steps.compile.outputs.done == 'true' && steps.pack.outcome == 'success'
+        continue-on-error: true
+        run: bash ci/keep.sh save /tmp/state.tar.zst

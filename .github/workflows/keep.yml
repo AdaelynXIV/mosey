@@ -1,0 +1,30 @@
+name: keep
+
+# Makes the permanent copy of the compiled files from the newest build, and checks that it comes back whole.
+# Builds do this themselves. This is for starting it off, and for when keep.sh changes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [ci/keep.sh, .github/workflows/keep.yml]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=state&per_page=50" --jq '[.artifacts[]|select(.expired|not)]|sort_by(.created_at)|last|.id // empty')
+          [ -n "$id" ]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/state.zip
+          unzip -p /tmp/state.zip state.tar.zst > /tmp/state.tar.zst
+          rm /tmp/state.zip
+          bash ci/keep.sh save /tmp/state.tar.zst
+          bash ci/keep.sh restore /tmp/back.tar.zst
+          cmp /tmp/state.tar.zst /tmp/back.tar.zst && echo "The copy is the same."
