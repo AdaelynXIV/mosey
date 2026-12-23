@@ -23,6 +23,13 @@ git -C vanadium fetch -q --depth 1 https://github.com/GrapheneOS/Vanadium $VANAD
 git -C vanadium checkout -qf FETCH_HEAD
 python3 ci/patches.py
 
+log "Fetch the ad and tracker lists"
+mkdir -p lists
+for list in easylist easyprivacy; do
+    curl -fsSL --retry 5 -o lists/$list.txt https://easylist.to/easylist/$list.txt
+    [ $(grep -c '^||' lists/$list.txt) -gt 10000 ] || { echo "$list looks wrong"; exit 1; }
+done
+
 log "Fetch Chromium $VERSION"
 git clone -q --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git
 export PATH="$PWD/depot_tools:$PATH"

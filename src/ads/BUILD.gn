@@ -1,0 +1,25 @@
+# Search: the ad and tracker lists, in the form the engine reads.
+
+import("//build/compiled_action.gni")
+import("//build/config/android/rules.gni")
+
+compiled_action("convert") {
+  tool = "//components/subresource_filter/tools:ruleset_converter"
+  inputs = [
+    "easylist.txt",
+    "easyprivacy.txt",
+  ]
+  outputs = [ "$target_gen_dir/search_ads" ]
+  args = [
+    "--input_format=filter-list",
+    "--output_format=unindexed-ruleset",
+    "--input_files=" +
+        string_join(",", rebase_path(inputs, root_build_dir)),
+    "--output_file=" + rebase_path(outputs[0], root_build_dir),
+  ]
+}
+
+android_assets("assets") {
+  sources = [ "$target_gen_dir/search_ads" ]
+  deps = [ ":convert" ]
+}
