@@ -115,3 +115,7 @@ PY
 change $D/BUILD.gn 's|^    sources += \[ "download_crx_util.cc" \]|&\n    sources += [\n      "search_app_firefox_addon.cc",\n      "search_app_firefox_addon.h",\n    ]\n    deps += [\n      "//components/services/unzip/content",\n      "//components/services/unzip/public/cpp",\n      "//components/services/unzip/public/mojom",\n      "//crypto",\n      "//extensions/browser",\n    ]|'
 change $D/chrome_download_manager_delegate.cc 's|^#include "chrome/browser/download/download_crx_util.h"|&\n#include "chrome/browser/download/search_app_firefox_addon.h"|'
 change $D/chrome_download_manager_delegate.cc '/^bool ChromeDownloadManagerDelegate::ShouldOpenDownload(/,/^}/s|^#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)|&\n  if (!profile_->IsOffTheRecord() \&\& search_app::IsFirefoxAddon(*item)) {\n    search_app::InstallFirefoxAddon(profile_, item, std::move(callback));\n    return false;\n  }|'
+# Their updates come along whenever the engine looks for updates to extensions.
+U=chrome/browser/extensions/updater/extension_updater.cc
+change $U 's|^#include "chrome/browser/extensions/updater/extension_updater_factory.h"|#include "chrome/browser/download/search_app_firefox_addon.h"\n&|'
+change $U 's|^  const bool is_full_check = params.ids.empty();|&\n  if (is_full_check) {\n    search_app::UpdateFirefoxAddons(profile_, params.install_immediately);\n  }|'
