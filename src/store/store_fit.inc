@@ -17,39 +17,47 @@ inline constexpr char kStoreFitScript[] = R"STOREJS(
 class StoreFit : public content::WebContentsObserver,
                  public content::WebContentsUserData<StoreFit> {
  public:
-  ~StoreFit() override = default;
+  ~StoreFit() override;
 
-  void DidFinishNavigation(content::NavigationHandle* handle) override {
-    if (handle->IsInPrimaryMainFrame() && handle->HasCommitted() &&
-        !handle->IsSameDocument()) {
-      const bool store = handle->GetURL().host() == "chromewebstore.google.com";
-      // The page's width depends on this, see WebContentsImpl.
-      if (store || was_store_) {
-        web_contents()->OnWebPreferencesChanged();
-      }
-      was_store_ = store;
-    }
-  }
-
-  void DOMContentLoaded(content::RenderFrameHost* frame) override {
-    if (frame->IsInPrimaryMainFrame() &&
-        frame->GetLastCommittedURL().SchemeIs("https") &&
-        frame->GetLastCommittedURL().host() == "chromewebstore.google.com") {
-      frame->ExecuteJavaScriptInIsolatedWorld(
-          base::UTF8ToUTF16(std::string(kStoreFitScript)), base::NullCallback(),
-          ISOLATED_WORLD_ID_CHROME_INTERNAL);
-    }
-  }
+  void DidFinishNavigation(content::NavigationHandle* handle) override;
+  void DOMContentLoaded(content::RenderFrameHost* frame) override;
 
  private:
-  explicit StoreFit(content::WebContents* contents)
-      : content::WebContentsObserver(contents),
-        content::WebContentsUserData<StoreFit>(*contents) {}
+  explicit StoreFit(content::WebContents* contents);
   friend class content::WebContentsUserData<StoreFit>;
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 
   bool was_store_ = false;
 };
+
+StoreFit::StoreFit(content::WebContents* contents)
+    : content::WebContentsObserver(contents),
+      content::WebContentsUserData<StoreFit>(*contents) {}
+
+StoreFit::~StoreFit() = default;
+
+void StoreFit::DidFinishNavigation(content::NavigationHandle* handle) {
+  if (!handle->IsInPrimaryMainFrame() || !handle->HasCommitted() ||
+      handle->IsSameDocument()) {
+    return;
+  }
+  const bool store = handle->GetURL().host() == "chromewebstore.google.com";
+  // The page's width depends on this, see WebContentsImpl.
+  if (store || was_store_) {
+    web_contents()->OnWebPreferencesChanged();
+  }
+  was_store_ = store;
+}
+
+void StoreFit::DOMContentLoaded(content::RenderFrameHost* frame) {
+  if (frame->IsInPrimaryMainFrame() &&
+      frame->GetLastCommittedURL().SchemeIs("https") &&
+      frame->GetLastCommittedURL().host() == "chromewebstore.google.com") {
+    frame->ExecuteJavaScriptInIsolatedWorld(
+        base::UTF8ToUTF16(std::string(kStoreFitScript)), base::NullCallback(),
+        ISOLATED_WORLD_ID_CHROME_INTERNAL);
+  }
+}
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(StoreFit);
 
