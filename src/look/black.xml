@@ -1,4 +1,4 @@
-    <!-- Search: black for screens that turn black pixels off. -->
+    <!-- Mosey: black for screens that turn black pixels off. -->
     <style name="ThemeOverlay.Search.Black" parent="">
         <item name="android:colorBackground">#000000</item>
         <item name="colorSurface">#000000</item>

@@ -1,18 +1,27 @@
-# Search for Android, on Chromium
+<img src="res/icon.svg" width="96" alt="">
 
-An unofficial Android port of [Search](https://github.com/driceroland/Search), built on Chromium so that it scrolls as smoothly as Chrome and runs desktop extensions.
+# Mosey
 
-It stands on two projects:
+An Android browser based on Chromium, with support for desktop extensions.
 
-- [Titanium Browser](https://github.com/jqssun/android-titanium-browser) by jqssun, which brings extensions to phones. `titanium.sh`, `args.gn` and `.gclient` come from there, with small changes.
-- [Vanadium](https://github.com/GrapheneOS/Vanadium) by GrapheneOS, whose privacy and security patches are fetched during the build.
+- Chrome and Firefox extensions
+- Ad and tracker blocking
+- Background video
+- Cookie banners answered for you
+- Themes, including black for AMOLED screens
+- Address bar shortcuts, such as `yt cats`
+- Settings for each site, and tabs sorted into groups
 
-`search.sh` holds what makes it Search. `versions.sh` holds the Chromium version.
+[Download the latest APK](https://github.com/AdaelynXIV/mosey/releases/latest). It needs a 64-bit ARM phone and updates itself after that.
 
 ## Building
 
-Push to the `build` branch. GitHub compiles it over several jobs, because one job may only run for six hours. Each job saves its compiled files, and the next one carries on from there. The APK is attached to the finished run.
+Push to the `build` branch and GitHub Actions builds and releases it. The Chromium version and release number are in `versions.sh`. Mosey's own changes are in `search.sh` and `src`.
+
+## Credits
+
+Extension support comes from [Titanium Browser](https://github.com/jqssun/android-titanium-browser), and many of the privacy and security patches from [Vanadium](https://github.com/GrapheneOS/Vanadium). Cookie banners use DuckDuckGo's [autoconsent](https://github.com/duckduckgo/autoconsent), and ad blocking uses [EasyList](https://easylist.to). The first version was a port of [Search](https://github.com/driceroland/Search).
 
 ## Licence
 
-GPL-2.0, as Titanium is. See [LICENSE](LICENSE). Chromium has its own licences.
+[GPL-2.0](LICENSE)

@@ -1,4 +1,4 @@
-// Search: installs and updates add-ons from addons.mozilla.org.
+// Mosey: installs and updates add-ons from addons.mozilla.org.
 // Goes to chrome/browser/download/search_app_firefox_addon.h.
 
 #ifndef CHROME_BROWSER_DOWNLOAD_SEARCH_APP_FIREFOX_ADDON_H_

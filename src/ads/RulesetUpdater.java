@@ -15,7 +15,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** Gives the engine the ad and tracker lists that come with Search, once for every new set of lists. */
+/** Gives the engine the ad and tracker lists that come with Mosey, once for every new set of lists. */
 @JNINamespace("subresource_filter")
 public class RulesetUpdater {
     private static final String TAG = "RulesetUpdater";

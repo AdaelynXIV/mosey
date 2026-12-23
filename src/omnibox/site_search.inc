@@ -1,4 +1,4 @@
-// Search: "yt cats" searches YouTube for cats, and typing part of a page's name offers to open it.
+// Mosey: "yt cats" searches YouTube for cats, and typing part of a page's name offers to open it.
 // Included by components/omnibox/browser/builtin_provider.cc.
 
 #include <string_view>
@@ -21,7 +21,7 @@ struct Site {
   std::string_view short_name;
 };
 
-// The same list Search for Windows starts with.
+// The same list Search (github.com/driceroland/Search) starts with.
 constexpr Site kSites[] = {
     {"Google", "google.com", "https://www.google.com/search?q=", "google"},
     {"Reddit", "reddit.com", "https://www.reddit.com/search/?q=", "reddit"},

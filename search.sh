@@ -1,5 +1,5 @@
 #!/bin/bash
-# What makes this Search. Runs in chromium/src after titanium.sh.
+# What makes this Mosey. Runs in chromium/src after titanium.sh.
 set -e
 source $SCRIPT_DIR/versions.sh
 
@@ -13,8 +13,8 @@ change() { # file, sed expression
 RES=chrome/android/java/res_titanium_base
 
 # ---- Name ----
-change $RES/values/channel_constants.xml 's|Titanium search|Search|;s|Titanium|Search|'
-grep -rlZ --include=*.grd --include=*.grdp --include=*.xtb -w Titanium chrome components ui titanium | xargs -0 sed -i 's/\bTitanium\b/Search/g'
+change $RES/values/channel_constants.xml 's|Titanium search|Mosey|;s|Titanium|Mosey|'
+grep -rlZ --include=*.grd --include=*.grdp --include=*.xtb -w Titanium chrome components ui titanium | xargs -0 sed -i 's/\bTitanium\b/Mosey/g'
 
 # ---- Icon ----
 cp $SCRIPT_DIR/res/drawable/themed_app_icon.xml $RES/drawable/themed_app_icon.xml
@@ -24,11 +24,11 @@ draw() { # file, plate
 }
 for f in $(find $RES -name 'layered_app_icon.png'); do draw $f ''; done
 for f in $(find $RES -name 'layered_app_icon_background.png'); do
-    w=$(identify -format %w $f); echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="#fff"/></svg>' | rsvg-convert -w $w -h $w -o $f -
+    w=$(identify -format %w $f); echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="#141414"/></svg>' | rsvg-convert -w $w -h $w -o $f -
 done
 for f in $(find $RES -name 'app_icon.png'); do
     w=$(identify -format %w $f)
-    sed 's|viewBox="0 0 108 108"|viewBox="18 18 72 72"|;s|<!--plate-->|<circle cx="54" cy="54" r="34" fill="#fff"/>|' $SCRIPT_DIR/res/mark.svg | rsvg-convert -w $w -h $w -o $f -
+    sed 's|viewBox="0 0 108 108"|viewBox="18 18 72 72"|;s|<!--plate-->|<circle cx="54" cy="54" r="34" fill="#141414"/>|' $SCRIPT_DIR/res/mark.svg | rsvg-convert -w $w -h $w -o $f -
 done
 
 # ---- Address bar at the bottom ----
@@ -42,13 +42,13 @@ A=chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCompatActivit
 change $A '/^        if (shouldApplyDynamicColors()) {$/,/^        }$/c\        org.chromium.chrome.browser.search_app.SearchThemes.apply(this, shouldApplyDynamicColors());'
 change chrome/android/java/src/org/chromium/chrome/browser/document/ChromeLauncherActivity.java '/DynamicColors/d'
 
-# ---- Search's mark on the start page ----
+# ---- Mosey's mark on the start page ----
 mkdir -p chrome/android/java/res/drawable; cp $SCRIPT_DIR/src/res/drawable/search_mark.xml chrome/android/java/res/drawable/search_mark.xml
 change chrome/android/chrome_java_resources.gni 's|^  "java/res/drawable/acute_24dp.xml",|&\n  "java/res/drawable/search_mark.xml",|'
 change chrome/android/java/res/layout/new_tab_page_layout.xml '/<!-- Search box -->/i\
     <ImageView\
-        android:layout_width="96dp"\
-        android:layout_height="43.5dp"\
+        android:layout_width="72dp"\
+        android:layout_height="60dp"\
         android:layout_gravity="center_horizontal"\
         android:layout_marginTop="72dp"\
         android:importantForAccessibility="no"\
@@ -98,7 +98,7 @@ PY
 T=chrome/browser/android/tab_android.cc
 change $T 's|^using base::android::AttachCurrentThread;|#include "chrome/browser/android/search_app_store_fit.inc"\n\n&|'
 change $T '/^void TabAndroid::InitWebContents($/,/^}/s|^  night_mode::WebContentsThemeClient::CreateForWebContents(web_contents_.get());|&\n  search_app::StoreFit::CreateForWebContents(web_contents_.get());|'
-change content/browser/web_contents/web_contents_impl.cc 's|^    prefs.viewport_meta_enabled = !is_request_android_desktop_site;|&\n    // Search: the store says it is for computers, but lays itself out for the width it gets.\n    if (GetController().GetVisibleEntry()->GetURL().host() ==\n        "chromewebstore.google.com") {\n      prefs.viewport_meta_enabled = true;\n    }|'
+change content/browser/web_contents/web_contents_impl.cc 's|^    prefs.viewport_meta_enabled = !is_request_android_desktop_site;|&\n    // Mosey: the store says it is for computers, but lays itself out for the width it gets.\n    if (GetController().GetVisibleEntry()->GetURL().host() ==\n        "chromewebstore.google.com") {\n      prefs.viewport_meta_enabled = true;\n    }|'
 
 # ---- Add-ons from addons.mozilla.org ----
 D=chrome/browser/download
@@ -128,7 +128,7 @@ change $U 's|^  const bool is_full_check = params.ids.empty();|&\n  if (is_full_
 # never run, and there it looked like something was broken.
 change chrome/browser/ui/extensions/extensions_toolbar_view_model.cc '/^  if (actions_model->IsRestrictedUrl(url)) {/{n;s|kAllExtensionsBlocked|kDefault|}'
 
-# ---- Settings that only Search has ----
+# ---- Settings that only Mosey has ----
 S=chrome/android/java/src/org/chromium/chrome/browser/search_app
 python3 - <<PY
 import os, re
@@ -141,7 +141,7 @@ for name in ("SearchThemes", "SearchSettings", "SearchShortcutsSettings", "Searc
     open(f"$S/{name}.java", "w").write(text)
 PY
 change chrome/android/chrome_java_sources.gni 's|^  "java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java",|&\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchShortcutsSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSite.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchTabs.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchThemes.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java",|'
-change chrome/android/java/res/xml/main_preferences.xml '/^    <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory$/{N;/advanced_section/!b;s|^|    <org.chromium.components.browser_ui.settings.ChromeBasePreference\n        android:fragment="org.chromium.chrome.browser.search_app.SearchSettings"\n        android:key="search_features"\n        android:order="7"\n        android:title="Search features"\n        android:summary="Colours, ads, cookie banners, videos, tabs and shortcuts"/>\n|}'
+change chrome/android/java/res/xml/main_preferences.xml '/^    <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory$/{N;/advanced_section/!b;s|^|    <org.chromium.components.browser_ui.settings.ChromeBasePreference\n        android:fragment="org.chromium.chrome.browser.search_app.SearchSettings"\n        android:key="search_features"\n        android:order="7"\n        android:title="Mosey features"\n        android:summary="Colours, ads, cookie banners, videos, tabs and shortcuts"/>\n|}'
 R=chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsFragmentRegistry.java
 change $R 's|^        registerMapping("/homepage", HomepageSettings.class);|&\n        registerMapping("/searchFeatures", org.chromium.chrome.browser.search_app.SearchSettings.class);\n        registerMapping("/searchShortcuts", org.chromium.chrome.browser.search_app.SearchShortcutsSettings.class);|'
 python3 - <<PY

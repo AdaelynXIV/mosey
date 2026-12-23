@@ -1,7 +1,7 @@
 """Gives every source file a steady date.
 
 The compiler tool decides what to redo from file dates, and a fresh download gives every file a new one.
-Untouched files get one fixed date. Files Search or Titanium changes keep the date of their last real change.
+Untouched files get one fixed date. Files Mosey or Titanium changes keep the date of their last real change.
 """
 import hashlib, json, os, subprocess, time
 

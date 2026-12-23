@@ -1,4 +1,4 @@
-// Search: installs add-ons from addons.mozilla.org. Goes to chrome/browser/download/search_app_firefox_addon.cc.
+// Mosey: installs add-ons from addons.mozilla.org. Goes to chrome/browser/download/search_app_firefox_addon.cc.
 //
 // A Firefox add-on is a zip with a manifest, much like Chrome's. This fetches it, unpacks it (in the sandbox, like
 // Chromium does), puts the manifest into words this engine knows, packs it again and hands it to the
@@ -77,7 +77,7 @@ constexpr char kCompatScript[] = R"COMPATJS(
 constexpr char kIdKey[] = "search_firefox_id";
 
 // Which way of repacking made it. Raise the number, and everything made the old way is made again the
-// next time Search looks for updates.
+// next time Mosey looks for updates.
 constexpr char kFormatKey[] = "search_format";
 constexpr int kFormat = 2;
 
@@ -268,7 +268,7 @@ std::u16string FixManifest(const base::FilePath& dir, const std::string& icon, s
   const base::FilePath file = dir.AppendASCII("manifest.json");
   std::string text;
   if (!base::ReadFileToString(file, &text)) {
-    return u"This add-on is too old for Search.";
+    return u"This add-on is too old for Mosey.";
   }
   if (text.starts_with("\xEF\xBB\xBF")) {
     text.erase(0, 3);
@@ -276,11 +276,11 @@ std::u16string FixManifest(const base::FilePath& dir, const std::string& icon, s
   std::optional<base::DictValue> read =
       base::JSONReader::ReadDict(text, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   if (!read) {
-    return u"Search can't read this add-on.";
+    return u"Mosey can't read this add-on.";
   }
   base::DictValue& manifest = *read;
   if (manifest.Find("theme") || manifest.Find("langpack_id") || manifest.Find("dictionaries")) {
-    return u"Search can add extensions from Firefox, but not themes or languages.";
+    return u"Mosey can add extensions from Firefox, but not themes or languages.";
   }
 
   for (const char* key : {"applications", "browser_specific_settings"}) {
@@ -391,7 +391,7 @@ std::u16string FixManifest(const base::FilePath& dir, const std::string& icon, s
 
   const std::optional<std::string> fixed = base::WriteJson(manifest);
   if (!fixed || !base::WriteFile(file, *fixed)) {
-    return u"Search couldn't save this add-on. Your phone may be out of space.";
+    return u"Mosey couldn't save this add-on. Your phone may be out of space.";
   }
   return std::u16string();
 }
@@ -435,7 +435,7 @@ Packed Pack(Folder folder, const base::FilePath& keys, const std::string& icon, 
       base::StrCat({base::HexEncodeLower(crypto::hash::Sha256(id)), ".pem"}));
   base::FilePath crx;
   if (!base::CreateDirectory(keys) || !base::CreateTemporaryFile(&crx)) {
-    return {base::FilePath(), u"Search couldn't save this add-on. Your phone may be out of space."};
+    return {base::FilePath(), u"Mosey couldn't save this add-on. Your phone may be out of space."};
   }
   const bool known = base::PathExists(key);
   extensions::ExtensionCreator creator;
@@ -443,7 +443,7 @@ Packed Pack(Folder folder, const base::FilePath& keys, const std::string& icon, 
                    extensions::ExtensionCreator::kOverwriteCRX)) {
     base::DeleteFile(crx);
     return {base::FilePath(),
-            base::StrCat({u"This add-on doesn't work in Search. ", creator.error_message()})};
+            base::StrCat({u"This add-on doesn't work in Mosey. ", creator.error_message()})};
   }
   return {crx, std::u16string()};
 }
@@ -461,7 +461,7 @@ void OnUnzipped(base::WeakPtr<Profile> profile,
   if (!profile || !worked) {
     base::ThreadPool::PostTask(FROM_HERE, {base::MayBlock()},
                                base::DoNothingWithBoundArgs(std::move(folder)));
-    std::move(done).Run({base::FilePath(), u"Search can't open this add-on."});
+    std::move(done).Run({base::FilePath(), u"Mosey can't open this add-on."});
     return;
   }
   base::ThreadPool::PostTaskAndReplyWithResult(
@@ -476,7 +476,7 @@ void OnCopied(base::WeakPtr<Profile> profile,
               PackedCallback done,
               Folder folder) {
   if (!profile || !folder) {
-    std::move(done).Run({base::FilePath(), u"Search can't open this add-on."});
+    std::move(done).Run({base::FilePath(), u"Mosey can't open this add-on."});
     return;
   }
   const base::FilePath from = folder->GetPath().AppendASCII("addon.zip");
@@ -517,7 +517,7 @@ std::unique_ptr<network::SimpleURLLoader> Ask(const GURL& url) {
   constexpr net::NetworkTrafficAnnotationTag kWhy =
       net::DefineNetworkTrafficAnnotation("search_firefox_addon_update", R"(
         semantics {
-          sender: "Search"
+          sender: "Mosey"
           description: "Gets add-ons from addons.mozilla.org, and newer versions of them."
           trigger: "Adding one, and now and then if you have any."
           data: "The add-on's id."
@@ -698,7 +698,7 @@ struct Installed {
   std::string id;     // The engine's id for it.
   std::string guid;   // Mozilla's.
   std::string shown;  // The version, the way Mozilla writes it.
-  bool old = false;   // Whether an earlier Search repacked it.
+  bool old = false;   // Whether an earlier Mosey repacked it.
   bool now = false;   // Whether you asked, so don't wait for the add-on to be idle.
 };
 

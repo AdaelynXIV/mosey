@@ -54,7 +54,7 @@ log "Run Chromium's own setup"
 GIT_COMMITTER_DATE='2026-01-01T00:00:00Z' gclient runhooks >/tmp/hooks.log 2>&1 || { tail -50 /tmp/hooks.log; exit 1; }
 ./build/install-build-deps.sh --no-prompt >/tmp/deps.log 2>&1 || { tail -30 /tmp/deps.log; exit 1; }
 
-log "Apply Titanium's changes, then Search's"
+log "Apply Titanium's changes, then Mosey's"
 ( set +eu; source $SCRIPT_DIR/titanium.sh )
 bash $SCRIPT_DIR/search.sh
 mkdir -p out/Default

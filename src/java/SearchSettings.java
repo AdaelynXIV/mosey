@@ -18,7 +18,7 @@ import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.Arrays;
 
-/** Settings that only Search has: colours, adverts, cookie banners, videos and shortcuts. */
+/** Settings that only Mosey has: colours, adverts, cookie banners, videos and shortcuts. */
 public class SearchSettings extends ChromeBaseSettingsFragment {
     static final String COOKIES = "search.cookie_banners";
     static final String VIDEO = "search.background_video";
@@ -28,7 +28,7 @@ public class SearchSettings extends ChromeBaseSettingsFragment {
     };
 
     private final MonotonicObservableSupplier<String> mPageTitle =
-            ObservableSuppliers.createNonNull("Search features");
+            ObservableSuppliers.createNonNull("Mosey features");
 
     @Override
     public MonotonicObservableSupplier<String> getPageTitle() {
@@ -101,7 +101,7 @@ public class SearchSettings extends ChromeBaseSettingsFragment {
         screen.addPreference(
                 toggle(
                         "search_sort_tabs",
-                        "Sort tabs into groups when Search starts",
+                        "Sort tabs into groups when Mosey starts",
                         "Puts loose tabs in groups such as Social media, Shopping and NSFW. You can"
                                 + " also sort from the menu where you see all your tabs.",
                         SearchTabs.isAutomatic(),

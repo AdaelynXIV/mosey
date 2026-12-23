@@ -8,7 +8,7 @@ LEAVE_OUT = [
     "*component-updates.patch",
     *(f"*{w}*.patch" for w in ("pdf", "PDF", "for-content-public", "toolbar-button", "configs-from-config-app",
                                "config-app-parsing", "new-tab-card", "predictive-back")),
-    # Search starts with Google, as the Android app does. You can change it in Settings.
+    # Mosey starts with Google, as the Android app does. You can change it in Settings.
     "*set-default-search-engine-to-DuckDuckGo.patch",
 ]
 

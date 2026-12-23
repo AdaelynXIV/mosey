@@ -11,6 +11,6 @@
   for (const api of [globalThis.browser, globalThis.chrome]) {
     if (!api) continue;
     add(api, 'menus', api.contextMenus);
-    add(api.runtime, 'getBrowserInfo', async () => ({name: 'Search', vendor: '', version: '159.0', buildID: ''}));
+    add(api.runtime, 'getBrowserInfo', async () => ({name: 'Mosey', vendor: '', version: '159.0', buildID: ''}));
   }
 })();

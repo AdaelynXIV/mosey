@@ -1,4 +1,4 @@
-# Search: the ad and tracker lists, in the form the engine reads.
+# Mosey: the ad and tracker lists, in the form the engine reads.
 
 import("//build/compiled_action.gni")
 import("//build/config/android/rules.gni")

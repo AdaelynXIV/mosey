@@ -1,4 +1,4 @@
-// Search: makes the Chrome Web Store fit a phone, adds a button to Firefox's add-on pages, and answers
+// Mosey: makes the Chrome Web Store fit a phone, adds a button to Firefox's add-on pages, and answers
 // cookie banners if you've asked for that.
 // Included by chrome/browser/android/tab_android.cc.
 //

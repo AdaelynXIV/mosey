@@ -35,7 +35,7 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Finds new versions of Search in its GitHub releases, about once a day, and installs one when you say so.
+ * Finds new versions of Mosey in its GitHub releases, about once a day, and installs one when you say so.
  * Android checks that it was signed by the same people before it lets it replace this version.
  */
 public class SearchUpdates {
@@ -45,7 +45,7 @@ public class SearchUpdates {
     public static final int RELEASE = @@RELEASE@@;
 
     private static final String RELEASES =
-            "https://api.github.com/repos/AdaelynXIV/search-chromium/releases?per_page=10";
+            "https://api.github.com/repos/AdaelynXIV/mosey/releases?per_page=10";
     private static final String PREFS = "search_updates";
     private static final long DAY_MS = 24L * 60 * 60 * 1000;
 
@@ -115,7 +115,7 @@ public class SearchUpdates {
         if (sBusy) return;
         if (!activity.getPackageManager().canRequestPackageInstalls()) {
             new AlertDialog.Builder(activity, R.style.ThemeOverlay_BrowserUI_AlertDialog)
-                    .setTitle("Let Search update itself")
+                    .setTitle("Let Mosey update itself")
                     .setMessage(
                             "Android asks for this once. Turn on Allow from this source, then come"
                                     + " back here and tap Update.")
@@ -141,7 +141,7 @@ public class SearchUpdates {
         AlertDialog dialog =
                 new AlertDialog.Builder(activity, R.style.ThemeOverlay_BrowserUI_AlertDialog)
                         .setTitle("Downloading the update")
-                        .setMessage("Search closes when it's done. Your tabs are kept.")
+                        .setMessage("Mosey closes when it's done. Your tabs are kept.")
                         .setView(bar)
                         .setCancelable(false)
                         .setNegativeButton("Cancel", (d, w) -> stop.set(true))
@@ -180,7 +180,7 @@ public class SearchUpdates {
         HttpURLConnection c = (HttpURLConnection) new URL(offer.mUrl).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "Search-Android");
+        c.setRequestProperty("User-Agent", "Mosey-Android");
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         PackageInstaller.Session session = null;
         boolean handedOver = false;
@@ -193,7 +193,7 @@ public class SearchUpdates {
             params.setAppPackageName(context.getPackageName());
             if (size > 0) params.setSize(size);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                // Once Search has updated itself one time, Android lets the next ones through quietly.
+                // Once Mosey has updated itself one time, Android lets the next ones through quietly.
                 params.setRequireUserAction(
                         PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
             }
@@ -282,7 +282,7 @@ public class SearchUpdates {
             c.setConnectTimeout(10000);
             c.setReadTimeout(20000);
             c.setRequestProperty("Accept", "application/vnd.github+json");
-            c.setRequestProperty("User-Agent", "Search-Android");
+            c.setRequestProperty("User-Agent", "Mosey-Android");
             if (c.getResponseCode() == 404) return null;
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             try (InputStream in = c.getInputStream()) {

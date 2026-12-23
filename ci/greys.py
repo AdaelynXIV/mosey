@@ -1,4 +1,4 @@
-"""Turns Chromium's blue palette into Search's greys. Errors stay red, so they still stand out."""
+"""Turns Chromium's blue palette into Mosey's greys. Errors stay red, so they still stand out."""
 import re, sys
 
 path = sys.argv[1]

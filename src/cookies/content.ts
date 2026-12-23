@@ -1,4 +1,4 @@
-// Search: answers cookie banners. Uses DuckDuckGo's autoconsent (MPL-2.0) and its list of banners.
+// Mosey: answers cookie banners. Uses DuckDuckGo's autoconsent (MPL-2.0) and its list of banners.
 // consent.js next to this is the bundle. To make it again, unpack the npm package @duckduckgo/autoconsent@19.5.0,
 // put this file in search/ there, and run:
 //   npx esbuild --bundle --minify --charset=ascii --format=iife --target=es2022 search/content.ts --outfile=consent.js
@@ -10,7 +10,7 @@ declare global {
     interface Window { searchCookies?: string; searchCookiesDone?: boolean; }
 }
 
-// Search sets window.searchCookies to "optIn" or "optOut" before this.
+// Mosey sets window.searchCookies to "optIn" or "optOut" before this.
 if (!window.searchCookiesDone && window.searchCookies) {
     window.searchCookiesDone = true;
     const consent = new AutoConsent(async () => {});

@@ -25,7 +25,7 @@ import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.Locale;
 
-/** Your own address bar shortcuts, and switches for the ones that come with Search. */
+/** Your own address bar shortcuts, and switches for the ones that come with Mosey. */
 public class SearchShortcutsSettings extends ChromeBaseSettingsFragment {
     private static final String PREF = "search.shortcuts";
 
@@ -87,7 +87,7 @@ public class SearchShortcutsSettings extends ChromeBaseSettingsFragment {
         }
 
         PreferenceCategory builtIn = new PreferenceCategory(context);
-        builtIn.setTitle("Comes with Search");
+        builtIn.setTitle("Comes with Mosey");
         screen.addPreference(builtIn);
         for (String[] site : BUILT_IN) {
             ChromeSwitchPreference p = new ChromeSwitchPreference(context, null);

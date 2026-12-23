@@ -1,4 +1,4 @@
-// Adds an Add to Search button to add-on pages on addons.mozilla.org.
+// Adds an Add to Mosey button to add-on pages on addons.mozilla.org.
 // The bar sits outside the part of the page Mozilla's own code looks after, so the two don't get in each other's way.
 (() => {
   if (window.searchAddons) return;
@@ -31,7 +31,7 @@
   const settle = (text, added) => {
     clearTimeout(busy);
     busy = 0;
-    say(text, added ? 'Added' : 'Add to Search');
+    say(text, added ? 'Added' : 'Add to Mosey');
   };
 
   const show = (addon) => {
@@ -40,7 +40,7 @@
     bar.id = 'search-addon';
     const add = document.createElement('a');
     add.className = 'add';
-    // The id after the # tells Search which one it is.
+    // The id after the # tells Mosey which one it is.
     add.href = addon.current_version.file.url + '#' + encodeURIComponent(addon.guid);
     add.addEventListener('click', (e) => {
       if (busy) return e.preventDefault();
@@ -51,7 +51,7 @@
     other.textContent = 'Look for a Chrome version first';
     other.href = 'https://chromewebstore.google.com/search/' + encodeURIComponent(name);
     bar.append(add, document.createElement('span'), other);
-    say('Made for Firefox, so parts of it may not work.', 'Add to Search');
+    say('Made for Firefox, so parts of it may not work.', 'Add to Mosey');
     document.documentElement.append(bar);
   };
 

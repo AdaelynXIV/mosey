@@ -16,7 +16,7 @@ import java.util.Locale;
 
 /**
  * Sorts loose tabs into groups by what kind of site they are. It goes by a list of sites that comes with
- * Search, so nothing about your tabs leaves the phone. Groups you made yourself are left alone.
+ * Mosey, so nothing about your tabs leaves the phone. Groups you made yourself are left alone.
  */
 public class SearchTabs {
     private static class Kind {
@@ -135,7 +135,7 @@ public class SearchTabs {
                 .apply();
     }
 
-    /** Sorts when Search starts, if that's turned on. */
+    /** Sorts when Mosey starts, if that's turned on. */
     public static void sortOnStart(TabModel tabs) {
         if (isAutomatic() && !tabs.isIncognito()) sort(tabs);
     }
