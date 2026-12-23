@@ -27,7 +27,11 @@ kill $watch $guard 2>/dev/null
 [ $rc -eq 137 ] && rc=124
 if [ $rc -ne 0 ] && [ $rc -ne 124 ]; then
     tr '\r' '\n' < /tmp/build.log | grep -vE '^\[[0-9]+/[0-9]+\] ' | tail -200
-    [ -f out/Default/siso_output ] && { echo "== siso_output"; tail -c 15000 out/Default/siso_output; }
+    [ -f out/Default/siso_output ] && {
+        echo "== siso_output"
+        # The ad lists come with thousands of warnings, which would push out the error.
+        grep -vE 'rule_stream.cc|^(@@|\|\||/|##|~)|^ *\^ *$|^ *$' out/Default/siso_output | cut -c1-600 | head -c 60000
+    }
 fi
 tr '\r' '\n' < /tmp/build.log | tail -3 | cut -c1-300
 exit $rc
