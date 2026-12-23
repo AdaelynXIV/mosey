@@ -59,4 +59,4 @@ jobs:
           source versions.sh
           cp chromium/src/out/Default/apks/ChromePublic.apk "Search-r$RELEASE.apk"
           gh release delete "r$RELEASE" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "r$RELEASE" "Search-r$RELEASE.apk" --prerelease --target "$GITHUB_SHA" --title "Search for Android, release $RELEASE (test)" --notes "A test build on Chromium $VERSION."
+          gh release create "r$RELEASE" "Search-r$RELEASE.apk" --prerelease --target "$GITHUB_SHA" --title "Search for Android, release $RELEASE (test)" --notes-file RELEASE_NOTES.md

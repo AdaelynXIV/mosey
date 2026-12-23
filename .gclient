@@ -35,14 +35,5 @@ hooks = [
               '--src_dir',
               'src']
   },
-  {
-    'name': 'fetch_titanium_extension',
-    'condition': 'checkout_android',
-    'action': ['python3',
-              '../extensions/bundle.py',
-              '../extensions/dist',
-              'titanium',
-              'EXTENSION_URL']
-  },
 ]
 target_os = ['android']

@@ -4,7 +4,7 @@ An unofficial Android port of [Search](https://github.com/driceroland/Search), b
 
 It stands on two projects:
 
-- [Titanium Browser](https://github.com/jqssun/android-titanium-browser) by jqssun, which brings extensions to phones. `titanium.sh`, `extensions/`, `args.gn` and `.gclient` come from there, with small changes.
+- [Titanium Browser](https://github.com/jqssun/android-titanium-browser) by jqssun, which brings extensions to phones. `titanium.sh`, `args.gn` and `.gclient` come from there, with small changes.
 - [Vanadium](https://github.com/GrapheneOS/Vanadium) by GrapheneOS, whose privacy and security patches are fetched during the build.
 
 `search.sh` holds what makes it Search. `versions.sh` holds the Chromium version.

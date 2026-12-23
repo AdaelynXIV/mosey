@@ -1,0 +1,56 @@
+// Search: makes the Chrome Web Store fit a phone. Included by chrome/browser/android/tab_android.cc.
+//
+// Built in, not an extension: Chromium keeps every extension away from the store's pages, so that a bad one
+// can't press Add for you, and that stays as it is.
+
+#include "base/functional/callback_helpers.h"
+#include "base/strings/utf_string_conversions.h"
+#include "chrome/common/chrome_isolated_world_ids.h"
+#include "content/public/browser/navigation_handle.h"
+
+namespace search_app {
+
+inline constexpr char kStoreFitScript[] = R"STOREJS(
+@@SCRIPT@@
+)STOREJS";
+
+class StoreFit : public content::WebContentsObserver,
+                 public content::WebContentsUserData<StoreFit> {
+ public:
+  ~StoreFit() override = default;
+
+  void DidFinishNavigation(content::NavigationHandle* handle) override {
+    if (handle->IsInPrimaryMainFrame() && handle->HasCommitted() &&
+        !handle->IsSameDocument()) {
+      const bool store = handle->GetURL().host() == "chromewebstore.google.com";
+      // The page's width depends on this, see WebContentsImpl.
+      if (store || was_store_) {
+        web_contents()->OnWebPreferencesChanged();
+      }
+      was_store_ = store;
+    }
+  }
+
+  void DOMContentLoaded(content::RenderFrameHost* frame) override {
+    if (frame->IsInPrimaryMainFrame() &&
+        frame->GetLastCommittedURL().SchemeIs("https") &&
+        frame->GetLastCommittedURL().host() == "chromewebstore.google.com") {
+      frame->ExecuteJavaScriptInIsolatedWorld(
+          base::UTF8ToUTF16(std::string(kStoreFitScript)), base::NullCallback(),
+          ISOLATED_WORLD_ID_CHROME_INTERNAL);
+    }
+  }
+
+ private:
+  explicit StoreFit(content::WebContents* contents)
+      : content::WebContentsObserver(contents),
+        content::WebContentsUserData<StoreFit>(*contents) {}
+  friend class content::WebContentsUserData<StoreFit>;
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+
+  bool was_store_ = false;
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(StoreFit);
+
+}  // namespace search_app

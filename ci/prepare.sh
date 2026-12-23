@@ -31,7 +31,7 @@ git init -q; git config user.name build; git config user.email build@localhost; 
 git remote add origin https://chromium.googlesource.com/chromium/src.git
 git fetch -q --depth 1 origin +refs/tags/$VERSION:refs/tags/$VERSION
 git checkout -q $VERSION
-sed "s|EXTENSION_URL|https://github.com/jqssun/android-titanium-extension/releases/download/$EXTENSION_TAG/titanium.crx|" $SCRIPT_DIR/.gclient > ../.gclient
+cp $SCRIPT_DIR/.gclient ../.gclient
 # The same commit ids every time: the build stamps them into the app.
 git am -q --whitespace=nowarn --keep-non-patch --committer-date-is-author-date $SCRIPT_DIR/vanadium/use/*.patch
 

@@ -82,3 +82,22 @@ change chrome/android/java/src/org/chromium/chrome/browser/about_settings/AboutC
                 });\
         getPreferenceScreen().addPreference(updates);\
 '
+
+# ---- The bar: one extensions button, and room for the address ----
+# New extensions stay inside the extensions button. You can still pin one to the bar.
+change chrome/browser/ui/toolbar/toolbar_actions_model.cc '/^  bool is_toggle_on =$/{N;s|=\n.*|= false;|}'
+# Home and new tab are both in the menu. Settings has a switch to put each one back.
+change chrome/android/java/src/org/chromium/chrome/browser/homepage/HomepageManager.java 's|boolean defaultEnabled = !isDesktopExceptionEnabled();|boolean defaultEnabled = false;|'
+change chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/adaptive/AdaptiveToolbarPrefs.java 's|readBoolean(ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED, true)|readBoolean(ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED, false)|'
+
+# ---- A Chrome Web Store that fits a phone ----
+python3 - <<PY
+import os
+src = os.environ["SCRIPT_DIR"] + "/src/store/"
+out = open(src + "store_fit.inc").read().replace("@@SCRIPT@@", open(src + "store.js").read().strip())
+open("chrome/browser/android/search_app_store_fit.inc", "w").write(out)
+PY
+T=chrome/browser/android/tab_android.cc
+change $T 's|^using base::android::AttachCurrentThread;|#include "chrome/browser/android/search_app_store_fit.inc"\n\n&|'
+change $T '/^void TabAndroid::InitWebContents($/,/^}/s|^  night_mode::WebContentsThemeClient::CreateForWebContents(web_contents_.get());|&\n  search_app::StoreFit::CreateForWebContents(web_contents_.get());|'
+change content/browser/web_contents/web_contents_impl.cc 's|^    prefs.viewport_meta_enabled = !is_request_android_desktop_site;|&\n    // Search: the store says it is for computers, but lays itself out for the width it gets.\n    if (GetController().GetVisibleEntry()->GetURL().host() ==\n        "chromewebstore.google.com") {\n      prefs.viewport_meta_enabled = true;\n    }|'

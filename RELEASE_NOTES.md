@@ -1,0 +1,3 @@
+- The Titanium extension is gone. New extensions stay inside the extensions button, and you can still pin one to the bar.
+- The address bar has more room. Home and new tab moved into the menu, and Settings can put them back.
+- The Chrome Web Store fits a phone screen.
