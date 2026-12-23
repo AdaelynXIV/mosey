@@ -9,6 +9,15 @@ OLD = 1767225600  # 1 January 2026
 saved_path = "out/Default/.search_times.json"
 saved = json.load(open(saved_path)) if os.path.exists(saved_path) else {}
 
+
+def git(*a):
+    return subprocess.run(["git", *a], capture_output=True, text=True, check=True).stdout.split("\0")
+
+
+# Asked before any date is touched. Afterwards git would have to read every file again to be sure.
+changed = set(git("diff", "--name-only", "-z", "--ignore-submodules", os.environ["VERSION"]))
+changed |= set(git("ls-files", "-z", "--others", "--exclude-standard"))
+
 count = 0
 for root, dirs, files in os.walk("."):
     if root == "./out":
@@ -22,13 +31,6 @@ for root, dirs, files in os.walk("."):
         except OSError:
             pass
 
-
-def git(*a):
-    return subprocess.run(["git", *a], capture_output=True, text=True, check=True).stdout.split("\0")
-
-
-changed = set(git("diff", "--name-only", "-z", "--ignore-submodules", os.environ["VERSION"]))
-changed |= set(git("ls-files", "-z", "--others", "--exclude-standard"))
 now = int(time.time())
 table = {}
 for path in sorted(changed):
