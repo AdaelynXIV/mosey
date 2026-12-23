@@ -184,7 +184,7 @@ cp $SCRIPT_DIR/src/ads/BUILD.gn titanium/search_ads/BUILD.gn
 cp $SCRIPT_DIR/lists/*.txt titanium/search_ads/
 LISTS=$(cat titanium/search_ads/*.txt | sha1sum | cut -c1-10)
 sed "s|@@LISTS@@|$LISTS|" $SCRIPT_DIR/src/ads/RulesetUpdater.java > titanium/chromium_src/chrome/browser/subresource_filter/ext/android/java/src/org/chromium/chrome/browser/subresource_filter/RulesetUpdater.java
-change chrome/android/BUILD.gn '/^  java_group("chrome_public_non_pak_assets") {/{n;s|$|\n      "//titanium/search_ads:assets",|}'
+change chrome/android/BUILD.gn '/^  java_group("chrome_public_non_pak_assets") {/{n;s|$|\n      "//titanium/search_ads:search_ads_assets",|}'
 # Google's own list would replace these.
 change chrome/browser/component_updater/registration.cc '/^    RegisterSubresourceFilterComponent(cus);/d'
 
