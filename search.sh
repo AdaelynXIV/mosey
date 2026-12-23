@@ -136,12 +136,12 @@ root = os.environ["SCRIPT_DIR"] + "/src/"
 sites = re.findall(r'\{"([^"]+)", "[^"]+", "[^"]+", "([^"]+)"\}', open(root + "omnibox/site_search.inc").read())
 assert len(sites) > 10
 rows = "\n".join(f'        {{"{word}", "{name}"}},' for name, word in sites)
-for name in ("SearchThemes", "SearchSettings", "SearchShortcutsSettings"):
+for name in ("SearchThemes", "SearchSettings", "SearchShortcutsSettings", "SearchSite", "SearchTabs"):
     text = open(f"{root}java/{name}.java").read().replace("@@SITES@@", rows)
     open(f"$S/{name}.java", "w").write(text)
 PY
-change chrome/android/chrome_java_sources.gni 's|^  "java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java",|&\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchShortcutsSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchThemes.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java",|'
-change chrome/android/java/res/xml/main_preferences.xml '/^    <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory$/{N;/advanced_section/!b;s|^|    <org.chromium.components.browser_ui.settings.ChromeBasePreference\n        android:fragment="org.chromium.chrome.browser.search_app.SearchSettings"\n        android:key="search_features"\n        android:order="7"\n        android:title="Search features"\n        android:summary="Colours, ads, cookie banners, videos and shortcuts"/>\n|}'
+change chrome/android/chrome_java_sources.gni 's|^  "java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java",|&\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchShortcutsSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSite.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchTabs.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchThemes.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java",|'
+change chrome/android/java/res/xml/main_preferences.xml '/^    <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory$/{N;/advanced_section/!b;s|^|    <org.chromium.components.browser_ui.settings.ChromeBasePreference\n        android:fragment="org.chromium.chrome.browser.search_app.SearchSettings"\n        android:key="search_features"\n        android:order="7"\n        android:title="Search features"\n        android:summary="Colours, ads, cookie banners, videos, tabs and shortcuts"/>\n|}'
 R=chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsFragmentRegistry.java
 change $R 's|^        registerMapping("/homepage", HomepageSettings.class);|&\n        registerMapping("/searchFeatures", org.chromium.chrome.browser.search_app.SearchSettings.class);\n        registerMapping("/searchShortcuts", org.chromium.chrome.browser.search_app.SearchShortcutsSettings.class);|'
 python3 - <<PY
@@ -187,3 +187,55 @@ sed "s|@@LISTS@@|$LISTS|" $SCRIPT_DIR/src/ads/RulesetUpdater.java > titanium/chr
 change chrome/android/BUILD.gn '/^  java_group("chrome_public_non_pak_assets") {/{n;s|$|\n      "//titanium/search_ads:assets",|}'
 # Google's own list would replace these.
 change chrome/browser/component_updater/registration.cc '/^    RegisterSubresourceFilterComponent(cus);/d'
+
+# ---- A panel for the site you're on, and tabs sorted into groups ----
+change chrome/android/java/res/values/ids.xml 's|^    <item type="id" name="menu_select_tabs" />|&\n    <item type="id" name="search_site_menu_id" />\n    <item type="id" name="search_sort_tabs_menu_id" />|'
+M=chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
+python3 - <<PY
+path = "$M"
+text = open(path).read()
+settings = "        modelList.add(buildSettingsItem());\n"
+site = """        if (org.chromium.chrome.browser.search_app.SearchSite.isFor(currentTab)) {
+            modelList.add(
+                    buildSearchItem(
+                            R.id.search_site_menu_id,
+                            "This site",
+                            R.drawable.ic_tune_24dp));
+        }
+"""
+# Both kinds of menu for a page, but not the one for all tabs.
+for start in ("private void populatePageModeMenu(", "private void populatePageModeMenuWithSubmenus("):
+    at = text.index(settings, text.index("    " + start))
+    text = text[:at] + site + text[at:]
+sort = """        modelList.add(
+                buildSearchItem(
+                        R.id.search_sort_tabs_menu_id,
+                        "Sort into groups",
+                        R.drawable.ic_filter_list_24dp));
+"""
+at = text.index("        if (shouldShowSelectTabsItem()) modelList.add(buildSelectTabsItem());\n", text.index("    private void populateOverviewModeMenu("))
+text = text[:at] + sort + text[at:]
+build = """    private ListItem buildSearchItem(int id, String title, int icon) {
+        PropertyModel model =
+                AppMenuItemUtils.buildModelForStandardMenuItem(
+                        mContext,
+                        getAppMenuItemTheme(),
+                        id,
+                        R.string.menu_settings,
+                        shouldShowIconBeforeItem() ? icon : Resources.ID_NULL,
+                        isMenuIconAtStart());
+        model.set(AppMenuItemProperties.TITLE, title);
+        model.set(AppMenuItemProperties.TITLE_CONDENSED, title);
+        return new ListItem(AppMenuHandler.AppMenuItemType.STANDARD, model);
+    }
+
+"""
+at = text.index("    private ListItem buildSettingsItem() {")
+text = text[:at] + build + text[at:]
+open(path, "w").write(text)
+PY
+T=chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+change $T 's|^        } else if (id == R.id.extensions_menu_menu_id) {|        } else if (id == R.id.search_site_menu_id) {\n            ExtensionsToolbarCoordinator puzzle =\n                    getToolbarManager() == null\n                            ? null\n                            : getToolbarManager().getExtensionsToolbarCoordinator();\n            org.chromium.chrome.browser.search_app.SearchSite.show(\n                    this,\n                    currentTab,\n                    puzzle == null ? null : puzzle::showExtensionsMenu,\n                    () -> onMenuOrKeyboardAction(R.id.info_menu_id, false, null, null));\n        } else if (id == R.id.search_sort_tabs_menu_id) {\n            org.chromium.chrome.browser.search_app.SearchTabs.sortNow(this, getCurrentTabModel());\n&|'
+change $T 's|^                org.chromium.chrome.browser.search_app.SearchUpdates.checkDaily(this);|&\n                org.chromium.chrome.browser.tabmodel.TabModelUtils.runOnTabStateInitialized(\n                        getTabModelSelector(),\n                        selector -> org.chromium.chrome.browser.search_app.SearchTabs.sortOnStart(selector.getModel(false)));|'
+# A page can be dark on its own, without turning that on for every page.
+change chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/WebContentsDarkModeController.java '/public boolean getEnabledState(/,/^        }/s|if (!isGlobalUserSettingsEnabled(browserContextHandle)) {|if (url.isEmpty() \&\& !isGlobalUserSettingsEnabled(browserContextHandle)) {|'

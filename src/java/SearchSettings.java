@@ -9,6 +9,7 @@ import androidx.preference.PreferenceScreen;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
+import org.chromium.chrome.browser.tasks.tab_management.archived_tabs.TabArchiveSettingsFragment;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridge;
 import org.chromium.components.content_settings.ContentSettingsType;
@@ -68,7 +69,7 @@ public class SearchSettings extends ChromeBaseSettingsFragment {
                 toggle(
                         "search_ads",
                         "Block ads and trackers",
-                        "You can allow ads on a site from the icon next to its address",
+                        "You can allow them on a site from This site in the menu",
                         !WebsitePreferenceBridge.isCategoryEnabled(
                                 getProfile(), ContentSettingsType.ADS),
                         on ->
@@ -96,6 +97,22 @@ public class SearchSettings extends ChromeBaseSettingsFragment {
                                 + " effect in pages you open afterwards.",
                         prefs.getBoolean(VIDEO),
                         on -> prefs.setBoolean(VIDEO, on)));
+
+        screen.addPreference(
+                toggle(
+                        "search_sort_tabs",
+                        "Sort tabs into groups when Search starts",
+                        "Puts loose tabs in groups such as Social media, Shopping and NSFW. You can"
+                                + " also sort from the menu where you see all your tabs.",
+                        SearchTabs.isAutomatic(),
+                        SearchTabs::setAutomatic));
+
+        Preference old = new Preference(getContext());
+        old.setKey("search_old_tabs");
+        old.setTitle("Tidy away old tabs");
+        old.setSummary("Choose when tabs you haven't used move to the inactive list");
+        old.setFragment(TabArchiveSettingsFragment.class.getName());
+        screen.addPreference(old);
 
         Preference shortcuts = new Preference(getContext());
         shortcuts.setKey("search_shortcuts");
