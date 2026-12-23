@@ -1,26 +1,29 @@
-// Search: installs and updates add-ons from addons.mozilla.org. Goes to chrome/browser/download/search_app_firefox_addon.h.
+// Search: installs and updates add-ons from addons.mozilla.org.
+// Goes to chrome/browser/download/search_app_firefox_addon.h.
 
 #ifndef CHROME_BROWSER_DOWNLOAD_SEARCH_APP_FIREFOX_ADDON_H_
 #define CHROME_BROWSER_DOWNLOAD_SEARCH_APP_FIREFOX_ADDON_H_
 
-#include "base/functional/callback_forward.h"
-
+class GURL;
 class Profile;
 
-namespace download {
-class DownloadItem;
+namespace content {
+class BrowserContext;
+class WebContents;
+}  // namespace content
+
+namespace extensions {
+class Extension;
 }
 
 namespace search_app {
 
-// Whether this is an add-on that came straight from Mozilla's own site.
-bool IsFirefoxAddon(const download::DownloadItem& item);
+// Called when a page is about to download `url`. If that's an add-on on Mozilla's site, this takes over
+// and gives true: it gets the add-on out of sight and shows the usual question about what it may do.
+bool AddFirefoxAddon(Profile* profile, content::WebContents* contents, const GURL& url);
 
-// Repacks the add-on for this engine and shows the usual question about what it may do.
-// `done` gets true if it was added.
-void InstallFirefoxAddon(Profile* profile,
-                         download::DownloadItem* item,
-                         base::OnceCallback<void(bool)> done);
+// Whether the extension was added that way.
+bool IsFirefoxAddon(content::BrowserContext* context, const extensions::Extension& extension);
 
 // Looks for newer versions of the add-ons you added this way, and puts them in. Without `now` it does
 // that at most twice a day.

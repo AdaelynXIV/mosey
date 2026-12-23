@@ -114,8 +114,19 @@ open("$D/search_app_firefox_addon.cc", "w").write(out)
 PY
 change $D/BUILD.gn 's|^    sources += \[ "download_crx_util.cc" \]|&\n    sources += [\n      "search_app_firefox_addon.cc",\n      "search_app_firefox_addon.h",\n    ]\n    deps += [\n      "//components/services/unzip/content",\n      "//components/services/unzip/public/cpp",\n      "//components/services/unzip/public/mojom",\n      "//crypto",\n      "//extensions/browser",\n    ]|'
 change $D/chrome_download_manager_delegate.cc 's|^#include "chrome/browser/download/download_crx_util.h"|&\n#include "chrome/browser/download/search_app_firefox_addon.h"|'
-change $D/chrome_download_manager_delegate.cc '/^bool ChromeDownloadManagerDelegate::ShouldOpenDownload(/,/^}/s|^#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)|&\n  if (!profile_->IsOffTheRecord() \&\& search_app::IsFirefoxAddon(*item)) {\n    search_app::InstallFirefoxAddon(profile_, item, std::move(callback));\n    return false;\n  }|'
+change $D/chrome_download_manager_delegate.cc '/^bool ChromeDownloadManagerDelegate::InterceptDownloadIfApplicable(/,/^}/s|^#if BUILDFLAG(ENABLE_OFFLINE_PAGES)|#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)\n  if (search_app::AddFirefoxAddon(profile_, web_contents, url)) {\n    return true;\n  }\n#endif\n\n&|'
+# The extensions page says where they come from, and doesn't call that unknown.
+G=chrome/browser/extensions/api/developer_private/extension_info_generator.cc
+change $G 's|^#include "chrome/browser/extensions/api/developer_private/developer_private_api.h"|#include "chrome/browser/download/search_app_firefox_addon.h"\n&|'
+change $G 's|^  // Location text.$|  const bool firefox_addon =\n      search_app::IsFirefoxAddon(browser_context_, extension);\n  if (firefox_addon) {\n    info.location = developer::Location::kFromStore;\n    info.location_text = "Firefox Add-ons";\n  }\n\n&|'
+C=chrome/browser/extensions/extension_safety_check_utils.cc
+change $C 's|^#include "chrome/browser/extensions/api/developer_private/developer_private_api.h"|#include "chrome/browser/download/search_app_firefox_addon.h"\n&|'
+change $C '/^bool SafetyCheckShouldShowOffstoreExtension(/,/^}/s|^  // Leave command-line extensions out|  if (search_app::IsFirefoxAddon(profile, extension)) {\n    return false;\n  }\n&|'
 # Their updates come along whenever the engine looks for updates to extensions.
 U=chrome/browser/extensions/updater/extension_updater.cc
 change $U 's|^#include "chrome/browser/extensions/updater/extension_updater_factory.h"|#include "chrome/browser/download/search_app_firefox_addon.h"\n&|'
 change $U 's|^  const bool is_full_check = params.ids.empty();|&\n  if (is_full_check) {\n    search_app::UpdateFirefoxAddons(profile_, params.install_immediately);\n  }|'
+
+# The puzzle piece gets a line through it where you turned extensions off. On the browser's own pages they
+# never run, and there it looked like something was broken.
+change chrome/browser/ui/extensions/extensions_toolbar_view_model.cc '/^  if (actions_model->IsRestrictedUrl(url)) {/{n;s|kAllExtensionsBlocked|kDefault|}'
