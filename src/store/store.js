@@ -17,6 +17,7 @@
   sheet.replaceSync(`
     [data-search-fit~="narrow"] { min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important; }
     [data-search-fit~="wrap"] { flex-wrap: wrap !important; }
+    [data-search-fit~="hide"] { display: none !important; }
     [data-search-fit~="stack"] { grid-template-columns: minmax(0, 1fr) !important; }
   `);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
@@ -54,7 +55,50 @@
     return changed;
   };
 
+  // Google asks people in other browsers to switch to Chrome, in banners and in pop-ups.
+  const ask = new RegExp([
+    'switch(ing)? to (google )?chrome', '(install|download|get|try|use|using) (google )?chrome\\b', 'google recommends',
+    '(byt|byta|växla) till (google )?chrome', '(installera|ladda ner|hämta|använd|använda) (google )?chrome\\b', 'google rekommenderar',
+  ].join('|'), 'i');
+  const adds = /^(add to|remove from|lägg till i|ta bort från) /i;
+  const leaves = /^(no,? thanks|not now|dismiss|close|cancel|maybe later|nej,? tack|inte nu|stäng|avbryt|kanske senare)$/i;
+  const words = (el) => (el.textContent || '').trim().replace(/\s+/g, ' ');
+  const buttons = 'a[href], button, [role="button"]';
+
+  const hush = () => {
+    for (const el of document.body.querySelectorAll(buttons)) {
+      const text = words(el) || el.getAttribute('aria-label') || '';
+      if (text.length > 60 || adds.test(text) || !ask.test(text)) continue;
+      // Extensions can have names like this too, and the page's footer may link to Chrome.
+      if (el.closest('footer, [data-search-fit~="hide"]') || (el.getAttribute('href') || '').includes('/detail/')) continue;
+
+      const popup = el.closest('dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]');
+      if (popup) {
+        const all = [...popup.querySelectorAll(buttons)];
+        const leave = all.find((b) => leaves.test(words(b)) || leaves.test(b.getAttribute('aria-label') || ''));
+        // Closing it the page's own way also takes away the shade behind it.
+        if (leave && !popup.dataset.searchClosed) {
+          popup.dataset.searchClosed = '1';
+          leave.click();
+        } else {
+          mark(popup, 'hide');
+        }
+        continue;
+      }
+
+      // Take the whole banner, but stop before anything the page needs.
+      let box = el;
+      for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+        if (words(up).length > 320 || up.querySelector('h1, input, nav, main, footer, a[href*="/detail/"]')) break;
+        if ([...up.querySelectorAll(buttons)].some((b) => adds.test(words(b)))) break;
+        box = up;
+      }
+      mark(box, 'hide');
+    }
+  };
+
   const fit = () => {
+    if (document.body) hush();
     if (!document.body || document.documentElement.clientWidth > 700) return;
     for (let i = 0; i < 60 && pass(); i++);
   };

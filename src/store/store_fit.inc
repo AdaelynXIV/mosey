@@ -1,4 +1,5 @@
-// Search: makes the Chrome Web Store fit a phone. Included by chrome/browser/android/tab_android.cc.
+// Search: makes the Chrome Web Store fit a phone, and adds a button to Firefox's add-on pages.
+// Included by chrome/browser/android/tab_android.cc.
 //
 // Built in, not an extension: Chromium keeps every extension away from the store's pages, so that a bad one
 // can't press Add for you, and that stays as it is.
@@ -6,6 +7,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_handle.h"
 
 namespace search_app {
@@ -13,6 +15,10 @@ namespace search_app {
 inline constexpr char kStoreFitScript[] = R"STOREJS(
 @@SCRIPT@@
 )STOREJS";
+
+inline constexpr char kAddonsScript[] = R"ADDONSJS(
+@@ADDONS@@
+)ADDONSJS";
 
 class StoreFit : public content::WebContentsObserver,
                  public content::WebContentsUserData<StoreFit> {
@@ -50,11 +56,20 @@ void StoreFit::DidFinishNavigation(content::NavigationHandle* handle) {
 }
 
 void StoreFit::DOMContentLoaded(content::RenderFrameHost* frame) {
-  if (frame->IsInPrimaryMainFrame() &&
-      frame->GetLastCommittedURL().SchemeIs("https") &&
-      frame->GetLastCommittedURL().host() == "chromewebstore.google.com") {
+  const GURL& url = frame->GetLastCommittedURL();
+  if (!frame->IsInPrimaryMainFrame() || !url.SchemeIs("https")) {
+    return;
+  }
+  const char* script = nullptr;
+  if (url.host() == "chromewebstore.google.com") {
+    script = kStoreFitScript;
+  } else if (url.host() == "addons.mozilla.org" &&
+             !web_contents()->GetBrowserContext()->IsOffTheRecord()) {
+    script = kAddonsScript;
+  }
+  if (script) {
     frame->ExecuteJavaScriptInIsolatedWorld(
-        base::UTF8ToUTF16(std::string(kStoreFitScript)), base::NullCallback(),
+        base::UTF8ToUTF16(std::string(script)), base::NullCallback(),
         ISOLATED_WORLD_ID_CHROME_INTERNAL);
   }
 }

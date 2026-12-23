@@ -95,9 +95,23 @@ python3 - <<PY
 import os
 src = os.environ["SCRIPT_DIR"] + "/src/store/"
 out = open(src + "store_fit.inc").read().replace("@@SCRIPT@@", open(src + "store.js").read().strip())
+out = out.replace("@@ADDONS@@", open(src + "../firefox/addons.js").read().strip())
 open("chrome/browser/android/search_app_store_fit.inc", "w").write(out)
 PY
 T=chrome/browser/android/tab_android.cc
 change $T 's|^using base::android::AttachCurrentThread;|#include "chrome/browser/android/search_app_store_fit.inc"\n\n&|'
 change $T '/^void TabAndroid::InitWebContents($/,/^}/s|^  night_mode::WebContentsThemeClient::CreateForWebContents(web_contents_.get());|&\n  search_app::StoreFit::CreateForWebContents(web_contents_.get());|'
 change content/browser/web_contents/web_contents_impl.cc 's|^    prefs.viewport_meta_enabled = !is_request_android_desktop_site;|&\n    // Search: the store says it is for computers, but lays itself out for the width it gets.\n    if (GetController().GetVisibleEntry()->GetURL().host() ==\n        "chromewebstore.google.com") {\n      prefs.viewport_meta_enabled = true;\n    }|'
+
+# ---- Add-ons from addons.mozilla.org ----
+D=chrome/browser/download
+cp $SCRIPT_DIR/src/firefox/firefox_addon.h $D/search_app_firefox_addon.h
+python3 - <<PY
+import os
+src = os.environ["SCRIPT_DIR"] + "/src/firefox/"
+out = open(src + "firefox_addon.cc").read().replace("@@COMPAT@@", open(src + "compat.js").read().strip())
+open("$D/search_app_firefox_addon.cc", "w").write(out)
+PY
+change $D/BUILD.gn 's|^    sources += \[ "download_crx_util.cc" \]|&\n    sources += [\n      "search_app_firefox_addon.cc",\n      "search_app_firefox_addon.h",\n    ]\n    deps += [\n      "//components/services/unzip/content",\n      "//components/services/unzip/public/cpp",\n      "//components/services/unzip/public/mojom",\n      "//crypto",\n      "//extensions/browser",\n    ]|'
+change $D/chrome_download_manager_delegate.cc 's|^#include "chrome/browser/download/download_crx_util.h"|&\n#include "chrome/browser/download/search_app_firefox_addon.h"|'
+change $D/chrome_download_manager_delegate.cc '/^bool ChromeDownloadManagerDelegate::ShouldOpenDownload(/,/^}/s|^#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)|&\n  if (!profile_->IsOffTheRecord() \&\& search_app::IsFirefoxAddon(*item)) {\n    search_app::InstallFirefoxAddon(profile_, item, std::move(callback));\n    return false;\n  }|'
