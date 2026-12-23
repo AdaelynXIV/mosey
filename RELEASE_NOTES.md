@@ -1,2 +1,6 @@
-- Search is now called Mosey, and it has a new icon. Your tabs, settings and extensions stay where they are.
-- **Settings > Search features** is now **Settings > Mosey features**.
+- **Peek.** Hold a link and choose Peek to look at the page in a panel over the one you're on. In Settings > Mosey features > Links you can make holding a link go straight there.
+- **Clean links.** Tracking is taken out of links when you open, copy or share them.
+- **No more AMP.** AMP pages open as the site's own page instead.
+- **Links and apps.** Mosey now asks before a link opens in an app. You can choose to always open the app or always stay, for all sites or for one from This site in the menu.
+- **Your own start page.** Add a picture, pin sites, and hide the parts you don't want. It's in Settings > Mosey features > Start page.
+- **Settings in a better order.** What you change most comes first.

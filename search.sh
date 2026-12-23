@@ -46,13 +46,9 @@ change chrome/android/java/src/org/chromium/chrome/browser/document/ChromeLaunch
 mkdir -p chrome/android/java/res/drawable; cp $SCRIPT_DIR/src/res/drawable/search_mark.xml chrome/android/java/res/drawable/search_mark.xml
 change chrome/android/chrome_java_resources.gni 's|^  "java/res/drawable/acute_24dp.xml",|&\n  "java/res/drawable/search_mark.xml",|'
 change chrome/android/java/res/layout/new_tab_page_layout.xml '/<!-- Search box -->/i\
-    <ImageView\
-        android:layout_width="72dp"\
-        android:layout_height="60dp"\
-        android:layout_gravity="center_horizontal"\
-        android:layout_marginTop="72dp"\
-        android:importantForAccessibility="no"\
-        android:src="@drawable/search_mark" />\
+    <org.chromium.chrome.browser.search_app.SearchStart\
+        android:layout_width="match_parent"\
+        android:layout_height="wrap_content" />\
 '
 
 # ---- "yt cats", and pages by name, in the address bar ----
@@ -92,6 +88,7 @@ import os
 src = os.environ["SCRIPT_DIR"] + "/src/store/"
 out = open(src + "store_fit.inc").read().replace("@@SCRIPT@@", open(src + "store.js").read().strip())
 out = out.replace("@@ADDONS@@", open(src + "../firefox/addons.js").read().strip())
+out = out.replace("@@AMP@@", open(src + "../links/amp.js").read().strip())
 out = out.replace("@@COOKIES@@", open(src + "../cookies/consent.js").read().strip())
 open("chrome/browser/android/search_app_store_fit.inc", "w").write(out)
 PY
@@ -136,14 +133,21 @@ root = os.environ["SCRIPT_DIR"] + "/src/"
 sites = re.findall(r'\{"([^"]+)", "[^"]+", "[^"]+", "([^"]+)"\}', open(root + "omnibox/site_search.inc").read())
 assert len(sites) > 10
 rows = "\n".join(f'        {{"{word}", "{name}"}},' for name, word in sites)
-for name in ("SearchThemes", "SearchSettings", "SearchShortcutsSettings", "SearchSite", "SearchTabs"):
-    text = open(f"{root}java/{name}.java").read().replace("@@SITES@@", rows)
+tracking = [l.split() for l in open(root + "links/tracking.txt") if l.strip() and l[0] != "#"]
+assert len(tracking) > 40
+pairs = [(l[0] if len(l) == 2 else "", l[-1]) for l in tracking]
+trackers = "\n".join(f'        {{"{a}", "{b}"}},' for a, b in pairs)
+text = open(root + "links/clean_links.inc").read()
+text = text.replace("@@TRACKERS@@", "\n".join(f'    {{"{a}", "{b}"}},' for a, b in pairs))
+open("chrome/browser/search_app_clean_links.inc", "w").write(text)
+for name in ("SearchThemes", "SearchSettings", "SearchShortcutsSettings", "SearchSite", "SearchTabs", "SearchLinks", "SearchLinksSettings", "SearchSettingsBase", "SearchStart", "SearchStartSettings"):
+    text = open(f"{root}java/{name}.java").read().replace("@@SITES@@", rows).replace("@@TRACKERS@@", trackers)
     open(f"$S/{name}.java", "w").write(text)
 PY
-change chrome/android/chrome_java_sources.gni 's|^  "java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java",|&\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchShortcutsSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSite.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchTabs.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchThemes.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java",|'
-change chrome/android/java/res/xml/main_preferences.xml '/^    <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory$/{N;/advanced_section/!b;s|^|    <org.chromium.components.browser_ui.settings.ChromeBasePreference\n        android:fragment="org.chromium.chrome.browser.search_app.SearchSettings"\n        android:key="search_features"\n        android:order="7"\n        android:title="Mosey features"\n        android:summary="Colours, ads, cookie banners, videos, tabs and shortcuts"/>\n|}'
+change chrome/android/chrome_java_sources.gni 's|^  "java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java",|&\n  "java/src/org/chromium/chrome/browser/search_app/SearchLinks.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchLinksSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettingsBase.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchStart.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchStartSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchShortcutsSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSite.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchTabs.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchThemes.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java",|'
+change chrome/android/java/res/xml/main_preferences.xml '/^    <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory$/{N;/advanced_section/!b;s|^|    <org.chromium.components.browser_ui.settings.ChromeBasePreference\n        android:fragment="org.chromium.chrome.browser.search_app.SearchSettings"\n        android:key="search_features"\n        android:order="7"\n        android:title="Mosey features"\n        android:summary="Colours, start page, links, ads, cookie banners and more"/>\n|}'
 R=chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsFragmentRegistry.java
-change $R 's|^        registerMapping("/homepage", HomepageSettings.class);|&\n        registerMapping("/searchFeatures", org.chromium.chrome.browser.search_app.SearchSettings.class);\n        registerMapping("/searchShortcuts", org.chromium.chrome.browser.search_app.SearchShortcutsSettings.class);|'
+change $R 's|^        registerMapping("/homepage", HomepageSettings.class);|&\n        registerMapping("/searchFeatures", org.chromium.chrome.browser.search_app.SearchSettings.class);\n        registerMapping("/searchLinks", org.chromium.chrome.browser.search_app.SearchLinksSettings.class);\n        registerMapping("/searchStart", org.chromium.chrome.browser.search_app.SearchStartSettings.class);\n        registerMapping("/searchShortcuts", org.chromium.chrome.browser.search_app.SearchShortcutsSettings.class);|'
 python3 - <<PY
 import os
 path = "chrome/android/java/res/values/styles.xml"
@@ -152,7 +156,7 @@ black = open(os.environ["SCRIPT_DIR"] + "/src/look/black.xml").read()
 assert text.count("</resources>") == 1
 open(path, "w").write(text.replace("</resources>", black + "</resources>"))
 PY
-change chrome/browser/prefs/browser_prefs.cc 's|^  registry->RegisterBooleanPref(prefs::kRendererAccessibilityEnabled, true);|&\n  registry->RegisterIntegerPref("search.cookie_banners", 0);\n  registry->RegisterBooleanPref("search.background_video", true);\n  registry->RegisterStringPref("search.shortcuts", "[]");|'
+change chrome/browser/prefs/browser_prefs.cc 's|^  registry->RegisterBooleanPref(prefs::kRendererAccessibilityEnabled, true);|&\n  registry->RegisterIntegerPref("search.cookie_banners", 0);\n  registry->RegisterBooleanPref("search.background_video", true);\n  registry->RegisterStringPref("search.shortcuts", "[]");\n  registry->RegisterBooleanPref("search.clean_links", true);\n  registry->RegisterBooleanPref("search.skip_amp", true);|'
 
 # ---- Videos that go on when you leave ----
 # The page is told that it's still in view, or YouTube and others stop the video themselves.
@@ -239,3 +243,49 @@ change $T 's|^        } else if (id == R.id.extensions_menu_menu_id) {|        }
 change $T 's|^                org.chromium.chrome.browser.search_app.SearchUpdates.checkDaily(this);|&\n                org.chromium.chrome.browser.tabmodel.TabModelUtils.runOnTabStateInitialized(\n                        getTabModelSelector(),\n                        selector -> org.chromium.chrome.browser.search_app.SearchTabs.sortOnStart(selector.getModel(false)));|'
 # A page can be dark on its own, without turning that on for every page.
 change chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/WebContentsDarkModeController.java '/public boolean getEnabledState(/,/^        }/s|if (!isGlobalUserSettingsEnabled(browserContextHandle)) {|if (url.isEmpty() \&\& !isGlobalUserSettingsEnabled(browserContextHandle)) {|'
+
+# ---- Links ----
+N=chrome/browser/chrome_content_browser_client_navigation_throttles.cc
+change $N 's|^#include "chrome/browser/chrome_content_browser_client_navigation_throttles.h"|&\n\n#include "chrome/browser/profiles/profile.h"\n#include "chrome/browser/search_app_clean_links.inc"|'
+change $N '/^void CreateAndAddChromeThrottlesForNavigation(/,/^}/s|^  DSEPrewarmNavigationThrottle::MaybeCreateAndAdd(registry);|  if (handle.IsInPrimaryMainFrame()) {\n    registry.AddThrottle(\n        std::make_unique<search_app::CleanLinksThrottle>(registry));\n  }\n\n&|'
+C=chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
+change $C '/R.id.contextmenu_copy_link_address) {/,/LINK_URL/s|mParams.getUnfilteredLinkUrl().getSpec(),|org.chromium.chrome.browser.search_app.SearchLinks.clean(\n                                            mParams.getUnfilteredLinkUrl().getSpec()),|'
+change $C '/R.id.contextmenu_share_link) {/,/.build();/s|mParams.getUrl().getSpec())|org.chromium.chrome.browser.search_app.SearchLinks.clean(\n                                            mParams.getUrl().getSpec()))|'
+change $C 's|linkGroup.add(createListItem(Item.OPEN_IN_EPHEMERAL_TAB));|linkGroup.add(0, createListItem(Item.OPEN_IN_EPHEMERAL_TAB));|'
+H=chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ContextMenuHelper.java
+change $H '/^    private void showContextMenu($/,/^    }/s|^        displayContextMenu(activity, topContentOffsetPx);|        if (org.chromium.chrome.browser.search_app.SearchLinks.peeks(activity, params)) {\n            mCurrentPopulator.onItemSelected(R.id.contextmenu_open_in_ephemeral_tab);\n            mOnMenuClosed.run();\n            return;\n        }\n&|'
+# A peek opens all the way at once.
+change chrome/browser/ui/android/ephemeraltab/java/src/org/chromium/chrome/browser/ephemeraltab/EphemeralTabCoordinator.java 's|^                                        mPeeked = true;|&\n                                        org.chromium.base.ThreadUtils.postOnUiThread(\n                                                () -> mBottomSheetController.expandSheet());|'
+X=chrome/android/java/src/org/chromium/chrome/browser/externalnav/ExternalNavigationDelegateImpl.java
+change $X 's|^        return !OpenInAppUtils.isOpenInAppAvailable()$|        // Apps open sites in a custom tab to sign you in, and need the answer back.\n        if (!mTab.isCustomTab()\n                \&\& UrlUtilities.isHttpOrHttps(url)\n                \&\& !TwaValidator.isTwaInstalledForUrl(url, resolveInfoSupplier)) {\n            return org.chromium.chrome.browser.search_app.SearchLinks.mayOpenApp(\n                    url, resolveInfoSupplier.get(), getWindowAndroid(), getWebContents());\n        }\n&|'
+# The pinned sites go under the search box.
+change chrome/android/java/res/layout/new_tab_page_layout.xml '/<!-- Composeplate \/ "AI Mode" -->/i\
+    <FrameLayout\
+        android:tag="search_pins"\
+        android:layout_width="match_parent"\
+        android:layout_height="wrap_content"\
+        android:layout_marginTop="16dp"\
+        android:layout_marginHorizontal="16dp"\
+        android:visibility="gone" />\
+'
+change chrome/android/java/src/org/chromium/chrome/browser/share/ShareDelegateImpl.java '/static String getUrlToShare(/,/^    }/s|return visibleUrl.getSpec();|return org.chromium.chrome.browser.search_app.SearchLinks.clean(visibleUrl.getSpec());|'
+change chrome/browser/ui/android/strings/android_chrome_strings.grd '/IDS_CONTEXTMENU_OPEN_IN_EPHEMERAL_TAB"/,/<\/message>/s|Preview page|Peek|'
+# The engine can already put a picture behind the start page. It's off by default, with a lot of asking.
+change components/segmentation_platform/public/features.cc 's|(kNewTabPageCustomizationV2, base::FEATURE_DISABLED_BY_DEFAULT)|(kNewTabPageCustomizationV2, base::FEATURE_ENABLED_BY_DEFAULT)|'
+F=chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
+change $F 's|newCachedFlag(NEW_TAB_PAGE_CUSTOMIZATION_V2, false)|newCachedFlag(NEW_TAB_PAGE_CUSTOMIZATION_V2, true)|'
+change $F 's|NEW_TAB_PAGE_CUSTOMIZATION_V2, "show_tip_bottom_sheet", true|NEW_TAB_PAGE_CUSTOMIZATION_V2, "show_tip_bottom_sheet", false|'
+
+# What people change most goes first, and what's about sites and privacy sits together.
+python3 - <<'PY'
+import re
+path = "chrome/android/java/res/xml/main_preferences.xml"
+text = open(path).read()
+order = ["search_features", "search_engine", "address_bar", "homepage", "tabs", "appearance",
+         "privacy", "content_settings", "notifications", "autofill_and_passwords", "safety_hub",
+         "default_browser"]
+for place, key in enumerate(order, 6):
+    text, found = re.subn(rf'(android:key="{key}"\s+android:order=)"\d+"', rf'\1"{place}"', text)
+    assert found == 1, key
+open(path, "w").write(text)
+PY

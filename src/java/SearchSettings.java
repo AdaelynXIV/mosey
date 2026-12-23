@@ -3,23 +3,16 @@ package org.chromium.chrome.browser.search_app;
 import android.os.Bundle;
 
 import androidx.preference.ListPreference;
-import androidx.preference.Preference;
 import androidx.preference.PreferenceScreen;
 
-import org.chromium.base.supplier.MonotonicObservableSupplier;
-import org.chromium.base.supplier.ObservableSuppliers;
-import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.tasks.tab_management.archived_tabs.TabArchiveSettingsFragment;
-import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridge;
 import org.chromium.components.content_settings.ContentSettingsType;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 
-import java.util.Arrays;
-
 /** Settings that only Mosey has: colours, adverts, cookie banners, videos and shortcuts. */
-public class SearchSettings extends ChromeBaseSettingsFragment {
+public class SearchSettings extends SearchSettingsBase {
     static final String COOKIES = "search.cookie_banners";
     static final String VIDEO = "search.background_video";
 
@@ -27,17 +20,8 @@ public class SearchSettings extends ChromeBaseSettingsFragment {
         "Leave them", "Decline them", "Accept them"
     };
 
-    private final MonotonicObservableSupplier<String> mPageTitle =
-            ObservableSuppliers.createNonNull("Mosey features");
-
-    @Override
-    public MonotonicObservableSupplier<String> getPageTitle() {
-        return mPageTitle;
-    }
-
-    @Override
-    public @AnimationType int getAnimationType() {
-        return AnimationType.PROPERTY;
+    public SearchSettings() {
+        super("Mosey features");
     }
 
     @Override
@@ -107,48 +91,29 @@ public class SearchSettings extends ChromeBaseSettingsFragment {
                         SearchTabs.isAutomatic(),
                         SearchTabs::setAutomatic));
 
-        Preference old = new Preference(getContext());
-        old.setKey("search_old_tabs");
-        old.setTitle("Tidy away old tabs");
-        old.setSummary("Choose when tabs you haven't used move to the inactive list");
-        old.setFragment(TabArchiveSettingsFragment.class.getName());
-        screen.addPreference(old);
-
-        Preference shortcuts = new Preference(getContext());
-        shortcuts.setKey("search_shortcuts");
-        shortcuts.setTitle("Address bar shortcuts");
-        shortcuts.setSummary("Type yt cats to search YouTube for cats, or add your own");
-        shortcuts.setFragment(SearchShortcutsSettings.class.getName());
-        screen.addPreference(shortcuts);
-    }
-
-    private ListPreference list(String key, String title, String[] names) {
-        ListPreference p = new ListPreference(getContext());
-        p.setKey(key);
-        p.setPersistent(false);
-        p.setTitle(title);
-        p.setDialogTitle(title);
-        p.setEntries(Arrays.copyOf(names, names.length));
-        return p;
-    }
-
-    private interface OnToggle {
-        void set(boolean on);
-    }
-
-    private ChromeSwitchPreference toggle(
-            String key, String title, String summary, boolean on, OnToggle listener) {
-        ChromeSwitchPreference p = new ChromeSwitchPreference(getContext(), null);
-        p.setKey(key);
-        p.setPersistent(false);
-        p.setTitle(title);
-        p.setSummary(summary);
-        p.setChecked(on);
-        p.setOnPreferenceChangeListener(
-                (preference, value) -> {
-                    listener.set((boolean) value);
-                    return true;
-                });
-        return p;
+        screen.addPreference(
+                page(
+                        "search_old_tabs",
+                        "Tidy away old tabs",
+                        "Choose when tabs you haven't used move to the inactive list",
+                        TabArchiveSettingsFragment.class));
+        screen.addPreference(
+                page(
+                        "search_start",
+                        "Start page",
+                        "Your picture, pinned sites and what else to show",
+                        SearchStartSettings.class));
+        screen.addPreference(
+                page(
+                        "search_links",
+                        "Links",
+                        "Tracking, AMP pages, peeking and opening links in apps",
+                        SearchLinksSettings.class));
+        screen.addPreference(
+                page(
+                        "search_shortcuts",
+                        "Address bar shortcuts",
+                        "Type yt cats to search YouTube for cats, or add your own",
+                        SearchShortcutsSettings.class));
     }
 }

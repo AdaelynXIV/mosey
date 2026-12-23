@@ -103,7 +103,18 @@ public class SearchSite {
 
         setting("Block ads and trackers", ContentSettingsType.ADS, /* onMeansAllow= */ false);
         setting("JavaScript", ContentSettingsType.JAVASCRIPT, /* onMeansAllow= */ true);
+        toggle(
+                "On the start page",
+                SearchStart.isPinned(mUrl.getSpec()),
+                on -> {
+                    if (on) {
+                        SearchStart.pin(mTab.getTitle(), mUrl.getSpec());
+                    } else {
+                        SearchStart.unpin(mUrl.getSpec());
+                    }
+                });
         size();
+        apps();
 
         if (extensions != null) button("Extensions on this site", extensions);
         button("Permissions and cookies", permissions);
@@ -168,6 +179,24 @@ public class SearchSite {
         smaller.setOnClickListener(v -> resize(-1, show));
         larger.setOnClickListener(v -> resize(1, show));
         show.run();
+    }
+
+    /** What to do with links to this site. Each tap goes to the next choice. */
+    private void apps() {
+        LinearLayout row = new LinearLayout(mActivity);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(px(56));
+        row.addView(text("Links to this site", 16, false), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView value =
+                text(SearchLinksSettings.CHOICES[SearchLinks.appsMode(mUrl.getHost())], 16, true);
+        row.addView(value);
+        row.setOnClickListener(
+                v -> {
+                    int next = (SearchLinks.appsMode(mUrl.getHost()) + 1) % 3;
+                    SearchLinks.setAppsMode(mUrl.getHost(), next);
+                    value.setText(SearchLinksSettings.CHOICES[next]);
+                });
+        mRows.addView(row);
     }
 
     private void resize(int by, Runnable show) {

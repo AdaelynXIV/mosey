@@ -16,17 +16,14 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import org.chromium.base.supplier.MonotonicObservableSupplier;
-import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.Locale;
 
 /** Your own address bar shortcuts, and switches for the ones that come with Mosey. */
-public class SearchShortcutsSettings extends ChromeBaseSettingsFragment {
+public class SearchShortcutsSettings extends SearchSettingsBase {
     private static final String PREF = "search.shortcuts";
 
     // The short names in site_search.inc, and what they search.
@@ -34,17 +31,8 @@ public class SearchShortcutsSettings extends ChromeBaseSettingsFragment {
 @@SITES@@
     };
 
-    private final MonotonicObservableSupplier<String> mPageTitle =
-            ObservableSuppliers.createNonNull("Address bar shortcuts");
-
-    @Override
-    public MonotonicObservableSupplier<String> getPageTitle() {
-        return mPageTitle;
-    }
-
-    @Override
-    public @AnimationType int getAnimationType() {
-        return AnimationType.PROPERTY;
+    public SearchShortcutsSettings() {
+        super("Address bar shortcuts");
     }
 
     @Override

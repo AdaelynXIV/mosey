@@ -1,0 +1,72 @@
+# Parts of an address that only tell a site where you came from. A * at the end stands for anything.
+# With a site in front, it only counts there.
+utm_*
+gclid
+gclsrc
+gbraid
+wbraid
+dclid
+gad_source
+gad_campaignid
+srsltid
+fbclid
+fb_action_ids
+fb_action_types
+fb_source
+msclkid
+twclid
+ttclid
+yclid
+ysclid
+_openstat
+mc_cid
+mc_eid
+igshid
+igsh
+mkt_tok
+_hsenc
+_hsmi
+__hssc
+__hstc
+__hsfp
+hsCtaTracking
+oly_anon_id
+oly_enc_id
+vero_id
+wickedid
+rb_clickid
+s_cid
+ml_subscriber
+ml_subscriber_hash
+_branch_match_id
+_branch_referrer
+at_medium
+at_campaign
+youtube.com si
+youtube.com pp
+youtube.com feature
+youtu.be si
+youtu.be feature
+music.youtube.com si
+open.spotify.com si
+x.com s
+x.com t
+x.com ref_src
+x.com ref_url
+twitter.com s
+twitter.com t
+twitter.com ref_src
+twitter.com ref_url
+reddit.com share_id
+reddit.com rdt
+tiktok.com _r
+tiktok.com _t
+tiktok.com is_from_webapp
+tiktok.com sender_device
+facebook.com mibextid
+facebook.com __tn__
+facebook.com __cft__*
+aliexpress.com spm
+aliexpress.com scm
+linkedin.com trackingId
+linkedin.com refId

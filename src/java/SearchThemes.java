@@ -51,7 +51,7 @@ public class SearchThemes {
         redraw();
     }
 
-    private static void redraw() {
+    static void redraw() {
         for (Activity activity : ApplicationStatus.getRunningActivities()) {
             if (!activity.isFinishing()) activity.recreate();
         }

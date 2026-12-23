@@ -30,6 +30,10 @@ inline constexpr char kCookieScript[] = R"CONSENTJS(
 @@COOKIES@@
 )CONSENTJS";
 
+inline constexpr char kAmpScript[] = R"AMPJS(
+@@AMP@@
+)AMPJS";
+
 // Banners sometimes live in a frame of their own. Every other frame, adverts above all, goes without.
 inline bool MayHoldCookieBanner(content::RenderFrameHost* frame) {
   if (frame->IsInPrimaryMainFrame()) {
@@ -94,11 +98,14 @@ void StoreFit::DOMContentLoaded(content::RenderFrameHost* frame) {
       script = kAddonsScript;
     }
   } else {
-    const int answer = Profile::FromBrowserContext(web_contents()->GetBrowserContext())
-                           ->GetPrefs()
-                           ->GetInteger("search.cookie_banners");
+    const PrefService* prefs =
+        Profile::FromBrowserContext(web_contents()->GetBrowserContext())->GetPrefs();
+    if (frame->IsInPrimaryMainFrame() && prefs->GetBoolean("search.skip_amp")) {
+      script = kAmpScript;
+    }
+    const int answer = prefs->GetInteger("search.cookie_banners");
     if ((answer == 1 || answer == 2) && MayHoldCookieBanner(frame)) {
-      script = base::StrCat({"window.searchCookies='", answer == 1 ? "optOut" : "optIn", "';",
+      base::StrAppend(&script, {";window.searchCookies='", answer == 1 ? "optOut" : "optIn", "';",
                              kCookieScript});
     }
   }
