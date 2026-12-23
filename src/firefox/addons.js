@@ -20,8 +20,18 @@
   let shown = '';
   let bar = null;
 
-  const say = (text) => {
-    if (bar) bar.querySelector('span').textContent = text;
+  let busy = 0;
+
+  const say = (text, button) => {
+    if (!bar) return;
+    bar.querySelector('span').textContent = text;
+    bar.querySelector('.add').textContent = button;
+  };
+
+  const settle = (text, added) => {
+    clearTimeout(busy);
+    busy = 0;
+    say(text, added ? 'Added' : 'Add to Search');
   };
 
   const show = (addon) => {
@@ -30,15 +40,18 @@
     bar.id = 'search-addon';
     const add = document.createElement('a');
     add.className = 'add';
-    add.textContent = 'Add to Search';
-    // The id after the # is how Search finds updates later.
+    // The id after the # tells Search which one it is.
     add.href = addon.current_version.file.url + '#' + encodeURIComponent(addon.guid);
-    add.addEventListener('click', () => say('Getting it ready…'));
+    add.addEventListener('click', (e) => {
+      if (busy) return e.preventDefault();
+      busy = setTimeout(() => settle('That took too long. Try again.', false), 120000);
+      say('', 'Adding…');
+    });
     const other = document.createElement('a');
     other.textContent = 'Look for a Chrome version first';
     other.href = 'https://chromewebstore.google.com/search/' + encodeURIComponent(name);
     bar.append(add, document.createElement('span'), other);
-    say('Made for Firefox, so parts of it may not work.');
+    say('Made for Firefox, so parts of it may not work.', 'Add to Search');
     document.documentElement.append(bar);
   };
 
@@ -48,6 +61,8 @@
     shown = slug;
     if (bar) bar.remove();
     bar = null;
+    clearTimeout(busy);
+    busy = 0;
     if (!slug) return;
     try {
       const answer = await fetch(`/api/v5/addons/addon/${slug}/?lang=en-US`);
@@ -60,7 +75,7 @@
     }
   };
 
-  addEventListener('search-addon', (e) => say(e.detail));
+  addEventListener('search-addon', (e) => settle(e.detail.text, e.detail.added));
   new MutationObserver(look).observe(document.documentElement, {childList: true, subtree: true});
   addEventListener('popstate', look);
   look();

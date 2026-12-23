@@ -1,3 +1,5 @@
-- You can add extensions made for Firefox. Open one on addons.mozilla.org and tap **Add to Search**. Some won't work, because they need something only Firefox has.
-- Extensions from Firefox update by themselves. Search looks for new versions up to twice a day, when it's open.
-- The Chrome Web Store no longer shows banners and pop-ups that ask you to switch to Chrome.
+- Adding an extension from Firefox no longer shows a download. Tap **Add to Search**, and the question about what it may do comes up when it's ready.
+- Extensions from Firefox keep their own icon.
+- The Extensions page says "Firefox Add-ons" for them and doesn't list them as unsafe.
+- The puzzle piece no longer has a line through it on Search's own pages. You'll see the line only on sites where you've turned extensions off.
+- Extensions you already added from Firefox get these changes by themselves within a day. To have them straight away, add the extension again.
