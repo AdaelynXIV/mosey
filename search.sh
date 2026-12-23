@@ -35,10 +35,11 @@ done
 BAR=chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/settings/AddressBarPreference.java
 change $BAR '/int DEFAULT_POSITION_AND_SOURCE =$/{n;s|TOP_SETTINGS|BOTTOM_SETTINGS|}'
 
-# ---- Greys, and no colours taken from the wallpaper ----
+# ---- Colours: greys, and none taken from the wallpaper ----
 python3 $SCRIPT_DIR/ci/greys.py ui/android/java/res/values/color_palette.xml
-change chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCompatActivity.java '/protected boolean shouldApplyDynamicColors() {/{n;s|true|false|}'
-change chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java '/protected boolean shouldApplyDynamicColors() {/{n;s|!isIncognitoWindow()|false|}'
+# Unless you pick a colour. Incognito always stays as it is.
+A=chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCompatActivity.java
+change $A '/^        if (shouldApplyDynamicColors()) {$/,/^        }$/c\        org.chromium.chrome.browser.search_app.SearchThemes.apply(this, shouldApplyDynamicColors());'
 change chrome/android/java/src/org/chromium/chrome/browser/document/ChromeLauncherActivity.java '/DynamicColors/d'
 
 # ---- Search's mark on the start page ----
@@ -58,26 +59,21 @@ change chrome/android/java/res/layout/new_tab_page_layout.xml '/<!-- Search box 
 cp $SCRIPT_DIR/src/omnibox/site_search.inc components/omnibox/browser/search_app_sites.inc
 B=components/omnibox/browser/builtin_provider.cc
 change $B 's|^const int BuiltinProvider::kRelevance = 860;|#include "components/omnibox/browser/search_app_sites.inc"\n\n&|'
-change $B 's|^  if (input.type() != metrics::OmniboxInputType::QUERY) {|  search_app::AddMatches(this, input, \&matches_);\n  if (!matches_.empty()) {\n    return;\n  }\n\n&|'
+change $B 's|^  if (input.type() != metrics::OmniboxInputType::QUERY) {|  search_app::AddMatches(this, client_->GetPrefs(), input, \&matches_);\n  if (!matches_.empty()) {\n    return;\n  }\n\n&|'
 
 # ---- Updates from GitHub ----
 mkdir -p chrome/android/java/src/org/chromium/chrome/browser/search_app
 sed "s|@@RELEASE@@|$RELEASE|" $SCRIPT_DIR/src/java/SearchUpdates.java > chrome/android/java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java
-change chrome/android/chrome_java_sources.gni 's|^  "java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java",|&\n  "java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java",|'
-change chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java 's|^            super.finishNativeInitialization();|&\n            if (!isIncognitoWindow()) {\n                org.chromium.chrome.browser.search_app.SearchUpdates.checkDaily(this, url -> getTabCreator(false).launchUrl(url, TabLaunchType.FROM_CHROME_UI));\n            }|'
+change chrome/android/java/AndroidManifest.xml 's|^    <uses-permission android:name="android.permission.INTERNET"/>|&\n    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>|'
+change chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java 's|^            super.finishNativeInitialization();|&\n            if (!isIncognitoWindow()) {\n                org.chromium.chrome.browser.search_app.SearchUpdates.checkDaily(this);\n            }|'
 change chrome/android/java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java '/^        p = findPreference(PREF_LEGAL_INFORMATION);/i\
         Preference updates = new Preference(requireContext());\
         updates.setTitle("Check for updates");\
         updates.setSummary("Release " + org.chromium.chrome.browser.search_app.SearchUpdates.RELEASE);\
         updates.setOnPreferenceClickListener(\
                 pref -> {\
-                    Context context = requireContext();\
                     org.chromium.chrome.browser.search_app.SearchUpdates.check(\
-                            getActivity(),\
-                            url -> context.startActivity(\
-                                    new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))\
-                                            .setPackage(context.getPackageName())),\
-                            /* quiet= */ false);\
+                            getActivity(), /* quiet= */ false);\
                     return true;\
                 });\
         getPreferenceScreen().addPreference(updates);\
@@ -96,6 +92,7 @@ import os
 src = os.environ["SCRIPT_DIR"] + "/src/store/"
 out = open(src + "store_fit.inc").read().replace("@@SCRIPT@@", open(src + "store.js").read().strip())
 out = out.replace("@@ADDONS@@", open(src + "../firefox/addons.js").read().strip())
+out = out.replace("@@COOKIES@@", open(src + "../cookies/consent.js").read().strip())
 open("chrome/browser/android/search_app_store_fit.inc", "w").write(out)
 PY
 T=chrome/browser/android/tab_android.cc
@@ -130,3 +127,63 @@ change $U 's|^  const bool is_full_check = params.ids.empty();|&\n  if (is_full_
 # The puzzle piece gets a line through it where you turned extensions off. On the browser's own pages they
 # never run, and there it looked like something was broken.
 change chrome/browser/ui/extensions/extensions_toolbar_view_model.cc '/^  if (actions_model->IsRestrictedUrl(url)) {/{n;s|kAllExtensionsBlocked|kDefault|}'
+
+# ---- Settings that only Search has ----
+S=chrome/android/java/src/org/chromium/chrome/browser/search_app
+python3 - <<PY
+import os, re
+root = os.environ["SCRIPT_DIR"] + "/src/"
+sites = re.findall(r'\{"([^"]+)", "[^"]+", "[^"]+", "([^"]+)"\}', open(root + "omnibox/site_search.inc").read())
+assert len(sites) > 10
+rows = "\n".join(f'        {{"{word}", "{name}"}},' for name, word in sites)
+for name in ("SearchThemes", "SearchSettings", "SearchShortcutsSettings"):
+    text = open(f"{root}java/{name}.java").read().replace("@@SITES@@", rows)
+    open(f"$S/{name}.java", "w").write(text)
+PY
+change chrome/android/chrome_java_sources.gni 's|^  "java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java",|&\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchShortcutsSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchThemes.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java",|'
+change chrome/android/java/res/xml/main_preferences.xml '/^    <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory$/{N;/advanced_section/!b;s|^|    <org.chromium.components.browser_ui.settings.ChromeBasePreference\n        android:fragment="org.chromium.chrome.browser.search_app.SearchSettings"\n        android:key="search_features"\n        android:order="7"\n        android:title="Search features"\n        android:summary="Colours, ads, cookie banners, videos and shortcuts"/>\n|}'
+R=chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsFragmentRegistry.java
+change $R 's|^        registerMapping("/homepage", HomepageSettings.class);|&\n        registerMapping("/searchFeatures", org.chromium.chrome.browser.search_app.SearchSettings.class);\n        registerMapping("/searchShortcuts", org.chromium.chrome.browser.search_app.SearchShortcutsSettings.class);|'
+python3 - <<PY
+import os
+path = "chrome/android/java/res/values/styles.xml"
+text = open(path).read()
+black = open(os.environ["SCRIPT_DIR"] + "/src/look/black.xml").read()
+assert text.count("</resources>") == 1
+open(path, "w").write(text.replace("</resources>", black + "</resources>"))
+PY
+change chrome/browser/prefs/browser_prefs.cc 's|^  registry->RegisterBooleanPref(prefs::kRendererAccessibilityEnabled, true);|&\n  registry->RegisterIntegerPref("search.cookie_banners", 0);\n  registry->RegisterBooleanPref("search.background_video", true);\n  registry->RegisterStringPref("search.shortcuts", "[]");|'
+
+# ---- Videos that go on when you leave ----
+# The page is told that it's still in view, or YouTube and others stop the video themselves.
+change chrome/browser/chrome_content_browser_client.cc '/^          AppendExtraCommandLineSwitchesFromPrefs(command_line,$/{n;s|$|\n          if (profile->GetPrefs()->GetBoolean("search.background_video")) {\n            command_line->AppendSwitch("search-background-video");\n          }|}'
+W=third_party/blink/renderer/platform/media/web_media_player_impl.cc
+change $W '/^bool WebMediaPlayerImpl::ShouldPausePlaybackWhenHidden() const {/,/^}/s|^  // If suspending background video, pause any video|  if (HasVideo() \&\& base::CommandLine::ForCurrentProcess()->HasSwitch(\n                        "search-background-video")) {\n    return !preserve_audio;\n  }\n\n&|'
+V=third_party/blink/renderer/core/dom/document.cc
+change $V 's|^#include "third_party/blink/renderer/core/dom/document.h"|&\n\n#include "base/command_line.h"\n#include "third_party/blink/renderer/core/html/media/html_video_element.h"|'
+python3 - <<PY
+import os
+path = "$V"
+text = open(path).read()
+new = open(os.environ["SCRIPT_DIR"] + "/src/video/visibility.inc").read()
+old = "bool Document::hidden() const {\n  return !IsPageVisible();\n}\n"
+assert text.count(old) == 1
+text = text.replace(old, new)
+event = "  DispatchEvent(*Event::CreateBubble(event_type_names::kVisibilitychange));\n"
+at = text.index(event, text.index("void Document::DidChangeVisibilityState() {"))
+end = "      *Event::CreateBubble(event_type_names::kWebkitvisibilitychange));\n"
+stop = text.index(end, at) + len(end)
+text = text[:at] + "  if (IsPageVisible() || hidden()) {\n" + "".join("  " + l + "\n" for l in text[at:stop].splitlines()) + "  }\n" + text[stop:]
+open(path, "w").write(text)
+PY
+
+# ---- Ads and trackers ----
+# The engine can block them already. It only needs the lists, which ci/prepare.sh gets.
+mkdir -p titanium/search_ads
+cp $SCRIPT_DIR/src/ads/BUILD.gn titanium/search_ads/BUILD.gn
+cp $SCRIPT_DIR/lists/*.txt titanium/search_ads/
+LISTS=$(cat titanium/search_ads/*.txt | sha1sum | cut -c1-10)
+sed "s|@@LISTS@@|$LISTS|" $SCRIPT_DIR/src/ads/RulesetUpdater.java > titanium/chromium_src/chrome/browser/subresource_filter/ext/android/java/src/org/chromium/chrome/browser/subresource_filter/RulesetUpdater.java
+change chrome/android/BUILD.gn '/^  java_group("chrome_public_non_pak_assets") {/{n;s|$|\n      "//titanium/search_ads:assets",|}'
+# Google's own list would replace these.
+change chrome/browser/component_updater/registration.cc '/^    RegisterSubresourceFilterComponent(cus);/d'

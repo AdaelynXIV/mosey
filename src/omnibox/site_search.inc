@@ -4,8 +4,12 @@
 #include <string_view>
 #include <vector>
 
+#include "base/i18n/case_conversion.h"
+#include "base/json/json_reader.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_split.h"
+#include "base/values.h"
+#include "components/prefs/pref_service.h"
 
 namespace search_app {
 
@@ -60,6 +64,16 @@ inline const Site* FindSite(std::string_view word) {
   return nullptr;
 }
 
+// Your own shortcuts, and the ones above that you turned off. Kept as JSON by SearchShortcutsSettings.java:
+// [{"word": "ig", "name": "Instagram", "url": "https://…/%s"}, {"word": "so", "off": true}]
+inline base::ListValue ReadShortcuts(PrefService* prefs) {
+  if (!prefs || !prefs->FindPreference("search.shortcuts")) {
+    return base::ListValue();
+  }
+  return base::JSONReader::ReadList(prefs->GetString("search.shortcuts"), base::JSON_PARSE_RFC)
+      .value_or(base::ListValue());
+}
+
 inline AutocompleteMatch MakeMatch(AutocompleteProvider* provider,
                                    int relevance,
                                    const std::string& url,
@@ -77,6 +91,7 @@ inline AutocompleteMatch MakeMatch(AutocompleteProvider* provider,
 }
 
 inline void AddMatches(AutocompleteProvider* provider,
+                       PrefService* prefs,
                        const AutocompleteInput& input,
                        std::vector<AutocompleteMatch>* matches) {
   std::string text;
@@ -84,18 +99,57 @@ inline void AddMatches(AutocompleteProvider* provider,
                             &text);
   const size_t space = text.find(' ');
   if (space != std::string::npos) {
+    const std::u16string typed = base::UTF8ToUTF16(text.substr(0, space));
     const Site* site = FindSite(base::ToLowerASCII(text.substr(0, space)));
     std::string words;
     base::TrimWhitespaceASCII(text.substr(space + 1), base::TRIM_ALL, &words);
-    if (!site || words.empty()) {
+    if (words.empty()) {
       return;
     }
-    // Spotify takes the words as part of the path, where a plus stays a plus.
-    const bool plus = !site->url.ends_with('/');
+    std::string name;
+    std::string host;
+    std::string url;
+    if (site) {
+      name = std::string(site->name);
+      host = std::string(site->host);
+      url = base::StrCat({site->url, "%s"});
+    }
+    const base::ListValue shortcuts = ReadShortcuts(prefs);
+    for (const base::Value& value : shortcuts) {
+      const base::DictValue* own = value.GetIfDict();
+      const std::string* word = own ? own->FindString("word") : nullptr;
+      if (!word) {
+        continue;
+      }
+      if (own->FindBool("off").value_or(false)) {
+        if (site && *word == site->short_name) {
+          url.clear();
+        }
+        continue;
+      }
+      const std::string* own_url = own->FindString("url");
+      const std::string* own_name = own->FindString("name");
+      // Unlike the short names above, yours can have letters like å.
+      if (own_url && own_name &&
+          base::i18n::ToLower(typed) == base::i18n::ToLower(base::UTF8ToUTF16(*word))) {
+        name = *own_name;
+        url = *own_url;
+        host = GURL(url).host();
+        break;
+      }
+    }
+    const size_t at = url.find("%s");
+    if (at == std::string::npos) {
+      return;
+    }
+    // In the path of an address, a plus stays a plus instead of meaning a space.
+    const bool plus = url.substr(0, at).contains('?');
+    url.replace(at, 2, base::EscapeQueryParamValue(words, plus));
+    if (!GURL(url).SchemeIsHTTPOrHTTPS()) {
+      return;
+    }
     AutocompleteMatch match = MakeMatch(
-        provider, 1500,
-        base::StrCat({site->url, base::EscapeQueryParamValue(words, plus)}),
-        base::StrCat({"Search ", site->name, " for ", words}), site->host);
+        provider, 1500, url, base::StrCat({"Search ", name, " for ", words}), host);
     // Beats the ordinary search, so Enter goes there.
     match.fill_into_edit = input.text();
     match.allowed_to_be_default_match = true;

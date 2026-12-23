@@ -1,5 +1,8 @@
-- Adding an extension from Firefox no longer shows a download. Tap **Add to Search**, and the question about what it may do comes up when it's ready.
-- Extensions from Firefox keep their own icon.
-- The Extensions page says "Firefox Add-ons" for them and doesn't list them as unsafe.
-- The puzzle piece no longer has a line through it on Search's own pages. You'll see the line only on sites where you've turned extensions off.
-- Extensions you already added from Firefox get these changes by themselves within a day. To have them straight away, add the extension again.
+- **Updates in the app:** Search now downloads and installs new versions itself. Android asks you to allow it once.
+- **Ad and tracker blocking:** it's built in and on from the start.
+- **Cookie banners:** Search can decline or accept them for you. It leaves them alone until you choose.
+- **Background video:** videos with sound keep playing when you leave the tab, switch apps or turn off the screen. This includes YouTube.
+- **Themes:** pick from nine colours or match your wallpaper. There's also a black background for AMOLED screens, used in dark mode.
+- **Your own shortcuts:** make one for any site you search, the way `yt` works for YouTube.
+
+You'll find all of this in **Settings > Search features**.
