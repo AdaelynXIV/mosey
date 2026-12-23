@@ -1,3 +1,2 @@
-- The Titanium extension is gone. New extensions stay inside the extensions button, and you can still pin one to the bar.
-- The address bar has more room. Home and new tab moved into the menu, and Settings can put them back.
-- The Chrome Web Store fits a phone screen.
+- You can add extensions made for Firefox. Open one on addons.mozilla.org and tap **Add to Search**. Some won't work, because they need something only Firefox has. They don't update by themselves: to get a newer version, add it again.
+- The Chrome Web Store no longer shows banners and pop-ups that ask you to switch to Chrome.
