@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <org.chromium.chrome.browser.search_app.SearchSwitch
+        android:key="search_clean_links"
+        android:persistent="false"
+        android:title="Remove tracking from links"
+        android:summary="Takes out the parts that tell a site where you came from, when you open, copy or share a link"
+        app:keywords="utm, clean, url, privacy" />
+    <org.chromium.chrome.browser.search_app.SearchSwitch
+        android:key="search_skip_amp"
+        android:persistent="false"
+        android:title="Skip AMP pages"
+        android:summary="Goes to the site's own page instead of Google's faster but simpler copy"
+        app:keywords="google, news" />
+    <org.chromium.chrome.browser.search_app.SearchSwitch
+        android:key="search_hold_to_peek"
+        android:persistent="false"
+        android:title="Hold a link to peek at it"
+        android:summary="Opens the page in a panel over this one. When this is off, Peek is at the top of the menu you get when you hold a link."
+        app:keywords="preview, glance, long press" />
+    <org.chromium.chrome.browser.search_app.SearchList
+        android:key="search_apps"
+        android:persistent="false"
+        android:title="Links that an app can open"
+        app:keywords="open in app, youtube, reddit" />
+</PreferenceScreen>

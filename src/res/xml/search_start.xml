@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <org.chromium.components.browser_ui.settings.ChromeBasePreference
+        android:key="search_start_picture"
+        android:title="Add a picture"
+        android:summary="Shown behind the start page"
+        app:keywords="wallpaper, background, image, new tab" />
+    <org.chromium.components.browser_ui.settings.ChromeBasePreference
+        android:key="search_start_remove"
+        android:title="Remove the picture" />
+    <org.chromium.chrome.browser.search_app.SearchSwitch
+        android:key="search_start_logo"
+        android:persistent="false"
+        android:title="Show the logo" />
+    <org.chromium.chrome.browser.search_app.SearchSwitch
+        android:key="search_start_often"
+        android:persistent="false"
+        android:title="Show sites you visit often"
+        app:keywords="most visited, tiles, new tab" />
+    <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory
+        android:key="search_start_pins"
+        android:title="Pinned sites" />
+    <org.chromium.components.browser_ui.settings.ChromeBasePreference
+        android:key="search_start_add"
+        android:title="Pin a site"
+        android:summary="You can also pin the page you're on from This site in the menu"
+        app:keywords="shortcut, favourite, speed dial" />
+</PreferenceScreen>

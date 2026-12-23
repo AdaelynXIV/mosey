@@ -4,93 +4,65 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Bundle;
 
 import androidx.preference.Preference;
-import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceScreen;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import org.chromium.base.ContextUtils;
-import org.chromium.chrome.browser.ntp_customization.NtpCustomizationConfigManager;
+import org.chromium.chrome.R;
+import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
 import org.chromium.ui.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Settings for the start page. */
 public class SearchStartSettings extends SearchSettingsBase {
     private static final int PICTURE = 7301;
 
+    public static final ChromeBaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
+            new ChromeBaseSearchIndexProvider(
+                    SearchStartSettings.class.getName(), R.xml.search_start);
+
+    private final List<Preference> mPins = new ArrayList<>();
+
     public SearchStartSettings() {
-        super("Start page");
+        super("Start page", R.xml.search_start);
     }
 
     @Override
-    public void onCreatePreferences(Bundle state, String rootKey) {
-        setPreferenceScreen(getPreferenceManager().createPreferenceScreen(getContext()));
-        fill();
-    }
-
-    private void fill() {
-        PreferenceScreen screen = getPreferenceScreen();
-        screen.removeAll();
-
-        Preference picture = new Preference(getContext());
+    void fill() {
+        Preference picture = findPreference("search_start_picture");
         picture.setTitle(SearchStart.hasPicture() ? "Change the picture" : "Add a picture");
-        picture.setSummary("Shown behind the start page");
         picture.setOnPreferenceClickListener(
                 p -> {
-                    Intent pick =
-                            new Intent(Intent.ACTION_GET_CONTENT)
-                                    .setType("image/*")
-                                    .addCategory(Intent.CATEGORY_OPENABLE);
-                    try {
-                        startActivityForResult(pick, PICTURE);
-                    } catch (ActivityNotFoundException e) {
-                        say("There's no app on your phone to pick a picture with.");
-                    }
+                    pick();
                     return true;
                 });
-        screen.addPreference(picture);
-        if (SearchStart.hasPicture()) {
-            Preference remove = new Preference(getContext());
-            remove.setTitle("Remove the picture");
-            remove.setOnPreferenceClickListener(
-                    p -> {
-                        SearchStart.removePicture();
-                        SearchThemes.redraw();
-                        return true;
-                    });
-            screen.addPreference(remove);
-        }
-
-        screen.addPreference(
-                toggle(
-                        "search_start_logo",
-                        "Show the logo",
-                        null,
-                        SearchStart.shows(SearchStart.LOGO),
-                        on -> SearchStart.setShows(SearchStart.LOGO, on)));
-        screen.addPreference(
-                toggle(
-                        "search_start_often",
-                        "Show sites you visit often",
-                        null,
-                        NtpCustomizationConfigManager.getInstance().getPrefIsMvtToggleOn(),
-                        on -> NtpCustomizationConfigManager.getInstance().setPrefIsMvtToggleOn(on)));
-
-        PreferenceCategory pinned = new PreferenceCategory(getContext());
-        pinned.setTitle("Pinned sites");
-        screen.addPreference(pinned);
-        Preference add = new Preference(getContext());
-        add.setTitle("Pin a site");
-        add.setSummary("You can also pin the page you're on from This site in the menu");
-        add.setOnPreferenceClickListener(
+        Preference remove = findPreference("search_start_remove");
+        remove.setVisible(SearchStart.hasPicture());
+        remove.setOnPreferenceClickListener(
                 p -> {
-                    SearchStart.add(getContext(), this::fill);
+                    SearchStart.removePicture();
+                    SearchThemes.redraw();
                     return true;
                 });
-        pinned.addPreference(add);
+        findPreference("search_start_add")
+                .setOnPreferenceClickListener(
+                        p -> {
+                            SearchStart.add(getContext(), this::fillPins);
+                            return true;
+                        });
+        fillPins();
+    }
+
+    private void fillPins() {
+        PreferenceScreen screen = getPreferenceScreen();
+        for (Preference old : mPins) screen.removePreference(old);
+        mPins.clear();
         JSONArray pins = SearchStart.pins();
         for (int i = 0; i < pins.length(); i++) {
             JSONObject pin = pins.optJSONObject(i);
@@ -102,10 +74,23 @@ public class SearchStartSettings extends SearchSettingsBase {
             p.setOnPreferenceClickListener(
                     clicked -> {
                         SearchStart.unpin(url);
-                        fill();
+                        fillPins();
                         return true;
                     });
-            pinned.addPreference(p);
+            screen.addPreference(p);
+            mPins.add(p);
+        }
+    }
+
+    private void pick() {
+        Intent pick =
+                new Intent(Intent.ACTION_GET_CONTENT)
+                        .setType("image/*")
+                        .addCategory(Intent.CATEGORY_OPENABLE);
+        try {
+            startActivityForResult(pick, PICTURE);
+        } catch (ActivityNotFoundException e) {
+            say("There's no app on your phone to pick a picture with.");
         }
     }
 

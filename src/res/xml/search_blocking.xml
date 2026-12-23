@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <org.chromium.chrome.browser.search_app.SearchSwitch
+        android:key="search_ads"
+        android:persistent="false"
+        android:title="Block ads and trackers"
+        android:summary="You can allow them on a site from This site in the menu"
+        app:keywords="adblock, advert, privacy, tracking" />
+    <org.chromium.chrome.browser.search_app.SearchList
+        android:key="search_cookies"
+        android:persistent="false"
+        android:title="Cookie banners"
+        app:keywords="consent, gdpr, popup, accept, decline" />
+    <org.chromium.chrome.browser.search_app.SearchSwitch
+        android:key="search_video"
+        android:persistent="false"
+        android:title="Keep videos playing in the background"
+        android:summary="Sound goes on when you leave the tab or turn off the screen. A change takes effect in pages you open afterwards."
+        app:keywords="youtube, music, audio, screen off" />
+</PreferenceScreen>

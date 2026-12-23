@@ -140,12 +140,11 @@ trackers = "\n".join(f'        {{"{a}", "{b}"}},' for a, b in pairs)
 text = open(root + "links/clean_links.inc").read()
 text = text.replace("@@TRACKERS@@", "\n".join(f'    {{"{a}", "{b}"}},' for a, b in pairs))
 open("chrome/browser/search_app_clean_links.inc", "w").write(text)
-for name in ("SearchThemes", "SearchSettings", "SearchShortcutsSettings", "SearchSite", "SearchTabs", "SearchLinks", "SearchLinksSettings", "SearchSettingsBase", "SearchStart", "SearchStartSettings"):
+for name in ("SearchThemes", "SearchSettings", "SearchShortcutsSettings", "SearchSite", "SearchTabs", "SearchLinks", "SearchLinksSettings", "SearchSettingsBase", "SearchStart", "SearchStartSettings", "SearchSwitch", "SearchList", "SearchMotion"):
     text = open(f"{root}java/{name}.java").read().replace("@@SITES@@", rows).replace("@@TRACKERS@@", trackers)
     open(f"$S/{name}.java", "w").write(text)
 PY
-change chrome/android/chrome_java_sources.gni 's|^  "java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java",|&\n  "java/src/org/chromium/chrome/browser/search_app/SearchLinks.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchLinksSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettingsBase.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchStart.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchStartSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchShortcutsSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSite.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchTabs.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchThemes.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java",|'
-change chrome/android/java/res/xml/main_preferences.xml '/^    <org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory$/{N;/advanced_section/!b;s|^|    <org.chromium.components.browser_ui.settings.ChromeBasePreference\n        android:fragment="org.chromium.chrome.browser.search_app.SearchSettings"\n        android:key="search_features"\n        android:order="7"\n        android:title="Mosey features"\n        android:summary="Colours, start page, links, ads, cookie banners and more"/>\n|}'
+change chrome/android/chrome_java_sources.gni 's|^  "java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java",|&\n  "java/src/org/chromium/chrome/browser/search_app/SearchLinks.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchList.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchMotion.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSwitch.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchLinksSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettingsBase.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchStart.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchStartSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchShortcutsSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSite.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchTabs.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchThemes.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java",|'
 R=chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsFragmentRegistry.java
 change $R 's|^        registerMapping("/homepage", HomepageSettings.class);|&\n        registerMapping("/searchFeatures", org.chromium.chrome.browser.search_app.SearchSettings.class);\n        registerMapping("/searchLinks", org.chromium.chrome.browser.search_app.SearchLinksSettings.class);\n        registerMapping("/searchStart", org.chromium.chrome.browser.search_app.SearchStartSettings.class);\n        registerMapping("/searchShortcuts", org.chromium.chrome.browser.search_app.SearchShortcutsSettings.class);|'
 python3 - <<PY
@@ -196,6 +195,7 @@ change chrome/browser/component_updater/registration.cc '/^    RegisterSubresour
 change chrome/android/java/res/values/ids.xml 's|^    <item type="id" name="menu_select_tabs" />|&\n    <item type="id" name="search_site_menu_id" />\n    <item type="id" name="search_sort_tabs_menu_id" />|'
 M=chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
 python3 - <<PY
+import os
 path = "$M"
 text = open(path).read()
 settings = "        modelList.add(buildSettingsItem());\n"
@@ -219,7 +219,11 @@ sort = """        modelList.add(
 """
 at = text.index("        if (shouldShowSelectTabsItem()) modelList.add(buildSelectTabsItem());\n", text.index("    private void populateOverviewModeMenu("))
 text = text[:at] + sort + text[at:]
-build = """    private ListItem buildSearchItem(int id, String title, int icon) {
+page = open(os.environ["SCRIPT_DIR"] + "/src/menu/page_menu.inc").read()
+old = "        if (isSubmenusEnabled(mContext)) {\n            populatePageModeMenuWithSubmenus("
+assert text.count(old) == 1
+text = text.replace(old, old.replace("populatePageModeMenuWithSubmenus", "populateSearchMenu"))
+build = page + """    private ListItem buildSearchItem(int id, String title, int icon) {
         PropertyModel model =
                 AppMenuItemUtils.buildModelForStandardMenuItem(
                         mContext,
@@ -276,16 +280,42 @@ F=chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/Chrome
 change $F 's|newCachedFlag(NEW_TAB_PAGE_CUSTOMIZATION_V2, false)|newCachedFlag(NEW_TAB_PAGE_CUSTOMIZATION_V2, true)|'
 change $F 's|NEW_TAB_PAGE_CUSTOMIZATION_V2, "show_tip_bottom_sheet", true|NEW_TAB_PAGE_CUSTOMIZATION_V2, "show_tip_bottom_sheet", false|'
 
-# What people change most goes first, and what's about sites and privacy sits together.
-python3 - <<'PY'
-import re
-path = "chrome/android/java/res/xml/main_preferences.xml"
+# ---- Settings and the menu ----
+cp $SCRIPT_DIR/src/res/xml/*.xml chrome/android/java/res/xml/
+change chrome/android/chrome_java_resources.gni 's|^  "java/res/xml/main_preferences.xml",|&\n  "java/res/xml/search_blocking.xml",\n  "java/res/xml/search_links.xml",\n  "java/res/xml/search_shortcuts.xml",\n  "java/res/xml/search_start.xml",|'
+python3 $SCRIPT_DIR/ci/settings.py
+# The engine has rows with icons in cards, and a menu with submenus, ready but not turned on.
+change chrome/browser/flags/android/chrome_feature_list.cc 's/^BASE_FEATURE(\(kSettingsIaReorganization\|kSubmenusInAppMenu\), base::FEATURE_DISABLED_BY_DEFAULT);/BASE_FEATURE(\1, base::FEATURE_ENABLED_BY_DEFAULT);/'
+change chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java 's|^        getListView().setItemAnimator(null);|&\n        if (savedInstanceState == null \&\& getParentFragmentManager().getBackStackEntryCount() == 0) {\n            org.chromium.chrome.browser.search_app.SearchMotion.enter(getListView());\n        }|'
+# Rows of the menu come in one after the other, also when you open a submenu.
+A=chrome/browser/ui/android/appmenu/internal/java/src/org/chromium/chrome/browser/ui/appmenu/AppMenu.java
+python3 - <<PY
+path = "$A"
 text = open(path).read()
-order = ["search_features", "search_engine", "address_bar", "homepage", "tabs", "appearance",
-         "privacy", "content_settings", "notifications", "autofill_and_passwords", "safety_hub",
-         "default_browser"]
-for place, key in enumerate(order, 6):
-    text, found = re.subn(rf'(android:key="{key}"\s+android:order=)"\d+"', rf'\1"{place}"', text)
-    assert found == 1, key
+def change(old, new):
+    global text
+    assert text.count(old) == 1, old
+    text = text.replace(old, new)
+change("        mMenuItemEnterAnimator.start();\n", """        mMenuItemEnterAnimator.start();
+        enter(list);
+""")
+change("    private int calculateMenuHeight() {\n", open("$SCRIPT_DIR/src/menu/enter.inc").read() + "    private int calculateMenuHeight() {\n")
+change("        mHeightAnimator.start();\n", """        mHeightAnimator.start();
+        ViewGroup list = mListView;
+        if (list == null) return;
+        // The new rows aren't there until the list has been laid out again.
+        list.getViewTreeObserver()
+                .addOnPreDrawListener(
+                        new ViewTreeObserver.OnPreDrawListener() {
+                            @Override
+                            public boolean onPreDraw() {
+                                list.getViewTreeObserver().removeOnPreDrawListener(this);
+                                enter(list);
+                                return true;
+                            }
+                        });
+""")
+if "import android.view.ViewTreeObserver;" not in text:
+    change("import android.view.ViewGroup;\n", "import android.view.ViewGroup;\nimport android.view.ViewTreeObserver;\n")
 open(path, "w").write(text)
 PY

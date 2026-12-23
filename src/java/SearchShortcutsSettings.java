@@ -3,7 +3,6 @@ package org.chromium.chrome.browser.search_app;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.net.Uri;
-import android.os.Bundle;
 import android.text.InputType;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -17,6 +16,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.user_prefs.UserPrefs;
 
@@ -31,22 +31,22 @@ public class SearchShortcutsSettings extends SearchSettingsBase {
 @@SITES@@
     };
 
+    public static final ChromeBaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
+            new ChromeBaseSearchIndexProvider(
+                    SearchShortcutsSettings.class.getName(), R.xml.search_shortcuts);
+
     public SearchShortcutsSettings() {
-        super("Address bar shortcuts");
+        super("Address bar shortcuts", R.xml.search_shortcuts);
     }
 
     @Override
-    public void onCreatePreferences(Bundle state, String rootKey) {
-        setPreferenceScreen(getPreferenceManager().createPreferenceScreen(getContext()));
-        fill();
-    }
-
-    private void fill() {
+    void fill() {
         PreferenceScreen screen = getPreferenceScreen();
         screen.removeAll();
         Context context = getContext();
 
         Preference add = new Preference(context);
+        add.setKey("search_shortcuts_add");
         add.setTitle("Add a shortcut");
         add.setSummary("Then type it in the address bar, followed by what you're looking for");
         add.setOnPreferenceClickListener(

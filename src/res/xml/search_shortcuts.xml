@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <org.chromium.components.browser_ui.settings.ChromeBasePreference
+        android:key="search_shortcuts_add"
+        android:title="Add a shortcut"
+        android:summary="Then type it in the address bar, followed by what you're looking for"
+        app:keywords="bang, keyword, search engine, yt" />
+</PreferenceScreen>
