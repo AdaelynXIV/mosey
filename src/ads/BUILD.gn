@@ -19,7 +19,7 @@ compiled_action("convert") {
   ]
 }
 
-android_assets("assets") {
+android_assets("search_ads_assets") {
   sources = [ "$target_gen_dir/search_ads" ]
   deps = [ ":convert" ]
 }
