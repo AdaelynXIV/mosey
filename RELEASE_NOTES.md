@@ -1,2 +1,3 @@
-- You can add extensions made for Firefox. Open one on addons.mozilla.org and tap **Add to Search**. Some won't work, because they need something only Firefox has. They don't update by themselves: to get a newer version, add it again.
+- You can add extensions made for Firefox. Open one on addons.mozilla.org and tap **Add to Search**. Some won't work, because they need something only Firefox has.
+- Extensions from Firefox update by themselves. Search looks for new versions up to twice a day, when it's open.
 - The Chrome Web Store no longer shows banners and pop-ups that ask you to switch to Chrome.

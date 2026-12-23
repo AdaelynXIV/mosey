@@ -31,13 +31,14 @@
     const add = document.createElement('a');
     add.className = 'add';
     add.textContent = 'Add to Search';
-    add.href = addon.current_version.file.url;
+    // The id after the # is how Search finds updates later.
+    add.href = addon.current_version.file.url + '#' + encodeURIComponent(addon.guid);
     add.addEventListener('click', () => say('Getting it ready…'));
     const other = document.createElement('a');
     other.textContent = 'Look for a Chrome version first';
     other.href = 'https://chromewebstore.google.com/search/' + encodeURIComponent(name);
     bar.append(add, document.createElement('span'), other);
-    say('Made for Firefox, so parts of it may not work. It won\'t update by itself.');
+    say('Made for Firefox, so parts of it may not work.');
     document.documentElement.append(bar);
   };
 

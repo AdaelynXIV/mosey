@@ -3,6 +3,9 @@
 // A Firefox add-on is a zip with a manifest, much like Chrome's. This unpacks it (in the sandbox, like
 // Chromium does), puts the manifest into words this engine knows, packs it again and hands it to the
 // normal installer, which asks you before anything is added.
+//
+// Updates go the same way, without asking. The engine turns off an add-on whose update wants to do more
+// than you agreed to, as it does with any other extension.
 
 #include "chrome/browser/download/search_app_firefox_addon.h"
 
@@ -15,6 +18,7 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/files/file.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
@@ -31,7 +35,9 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/thread_pool.h"
+#include "base/time/time.h"
 #include "base/values.h"
+#include "base/version.h"
 #include "chrome/browser/download/download_crx_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
@@ -42,11 +48,21 @@
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "crypto/hash.h"
 #include "extensions/browser/crx_installer.h"
 #include "extensions/browser/extension_creator.h"
+#include "extensions/browser/extension_registry.h"
 #include "extensions/browser/install/crx_install_error.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/extension_set.h"
+#include "extensions/common/manifest.h"
+#include "net/traffic_annotation/network_traffic_annotation.h"
+#include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/cpp/simple_url_loader.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "url/gurl.h"
 
 namespace search_app {
@@ -56,6 +72,9 @@ namespace {
 constexpr char kCompatScript[] = R"COMPATJS(
 @@COMPAT@@
 )COMPATJS";
+
+// In the manifest of everything added this way: Mozilla's id for it, to look for updates with.
+constexpr char kIdKey[] = "search_firefox_id";
 
 constexpr char kCompatFile[] = "search-compat.js";
 constexpr char kWorkerFile[] = "search-background.js";
@@ -68,6 +87,7 @@ struct Packed {
 
 using Folder = std::unique_ptr<base::ScopedTempDir>;
 using Done = base::OnceCallback<void(bool)>;
+using PackedCallback = base::OnceCallback<void(Packed)>;
 
 bool FromMozilla(const GURL& url) {
   return url.SchemeIs("https") && (url.host() == "addons.mozilla.org" ||
@@ -255,6 +275,7 @@ std::u16string FixManifest(const base::FilePath& dir, std::string* id) {
     const std::string* name = manifest.FindString("name");
     *id = name ? *name : "add-on";
   }
+  manifest.Set(kIdKey, *id);
 
   const int format = manifest.FindInt("manifest_version").value_or(2);
   manifest.Set("manifest_version", format);
@@ -351,24 +372,34 @@ std::u16string FixManifest(const base::FilePath& dir, std::string* id) {
   return std::u16string();
 }
 
-// The download may be a content:// address, so work from a copy. Gives nothing if that fails.
-Folder CopyIn(const base::FilePath& from) {
+// The download may be a content:// address, so work from a copy. `hash` is what Mozilla says the file
+// should be, or empty. Gives nothing if something is wrong.
+Folder CopyIn(const base::FilePath& from, const std::string& hash) {
   auto folder = std::make_unique<base::ScopedTempDir>();
-  if (!folder->CreateUniqueTempDir() ||
-      !base::CopyFile(from, folder->GetPath().AppendASCII("addon.zip")) ||
-      !base::CreateDirectory(folder->GetPath().AppendASCII("addon"))) {
+  const bool made = folder->CreateUniqueTempDir();
+  const base::FilePath zip =
+      made ? folder->GetPath().AppendASCII("addon.zip") : base::FilePath();
+  const bool copied = made && base::CopyFile(from, zip);
+  base::DeleteFile(from);
+  if (!copied || !base::CreateDirectory(folder->GetPath().AppendASCII("addon"))) {
     return nullptr;
   }
-  base::DeleteFile(from);
+  if (!hash.empty()) {
+    std::string bytes;
+    if (!base::ReadFileToString(zip, &bytes) ||
+        base::StrCat({"sha256:", base::HexEncodeLower(crypto::hash::Sha256(bytes))}) != hash) {
+      return nullptr;
+    }
+  }
   return folder;
 }
 
-Packed Pack(Folder folder, const base::FilePath& keys) {
+// `id` is Mozilla's id for the add-on, for the ones that don't say it themselves.
+Packed Pack(Folder folder, const base::FilePath& keys, std::string id) {
   const base::FilePath dir = folder->GetPath().AppendASCII("addon");
   base::DeletePathRecursively(dir.AppendASCII("META-INF"));
   base::DeleteFile(dir.AppendASCII("mozilla-recommendation.json"));
 
-  std::string id;
   std::u16string error = FixManifest(dir, &id);
   if (!error.empty()) {
     return {base::FilePath(), std::move(error)};
@@ -391,6 +422,60 @@ Packed Pack(Folder folder, const base::FilePath& keys) {
             base::StrCat({u"This add-on doesn't work in Search. ", creator.error_message()})};
   }
   return {crx, std::u16string()};
+}
+
+base::FilePath KeysOf(Profile* profile) {
+  return profile->GetPath().AppendASCII("Firefox Add-on Keys");
+}
+
+void OnUnzipped(base::WeakPtr<Profile> profile,
+                const std::string& id,
+                PackedCallback done,
+                Folder folder,
+                bool worked) {
+  if (!profile || !worked) {
+    base::ThreadPool::PostTask(FROM_HERE, {base::MayBlock()},
+                               base::DoNothingWithBoundArgs(std::move(folder)));
+    std::move(done).Run({base::FilePath(), u"Search can't open this add-on."});
+    return;
+  }
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+      base::BindOnce(&Pack, std::move(folder), KeysOf(profile.get()), id), std::move(done));
+}
+
+void OnCopied(base::WeakPtr<Profile> profile,
+              const std::string& id,
+              PackedCallback done,
+              Folder folder) {
+  if (!profile || !folder) {
+    std::move(done).Run({base::FilePath(), u"Search can't open this add-on."});
+    return;
+  }
+  const base::FilePath from = folder->GetPath().AppendASCII("addon.zip");
+  const base::FilePath to = folder->GetPath().AppendASCII("addon");
+  unzip::Unzip(unzip::LaunchUnzipper(), from, to, unzip::mojom::UnzipOptions::New(),
+               unzip::AllContents(), base::DoNothing(),
+               base::BindOnce(&OnUnzipped, profile, id, std::move(done), std::move(folder)));
+}
+
+// Turns the file, which this deletes, into one the installer takes.
+void Convert(Profile* profile,
+             const base::FilePath& file,
+             const std::string& hash,
+             const std::string& id,
+             PackedCallback done) {
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+      base::BindOnce(&CopyIn, file, hash),
+      base::BindOnce(&OnCopied, profile->GetWeakPtr(), id, std::move(done)));
+}
+
+void Discard(const Packed& packed) {
+  if (!packed.crx.empty()) {
+    base::ThreadPool::PostTask(FROM_HERE, {base::MayBlock()},
+                               base::GetDeleteFileCallback(packed.crx));
+  }
 }
 
 download::DownloadItem* Find(Profile* profile, const std::string& guid) {
@@ -431,10 +516,7 @@ void OnPacked(base::WeakPtr<Profile> profile,
   download::DownloadItem* item = Find(profile.get(), guid);
   if (!item || !packed.error.empty()) {
     Say(item, packed.error);
-    if (!packed.crx.empty()) {
-      base::ThreadPool::PostTask(FROM_HERE, {base::MayBlock()},
-                                 base::GetDeleteFileCallback(packed.crx));
-    }
+    Discard(packed);
     std::move(done).Run(false);
     return;
   }
@@ -447,39 +529,141 @@ void OnPacked(base::WeakPtr<Profile> profile,
   installer->InstallCrx(packed.crx);
 }
 
-void OnUnzipped(base::WeakPtr<Profile> profile,
-                const std::string& guid,
-                Done done,
-                Folder folder,
-                bool worked) {
-  if (!profile || !worked) {
-    Say(Find(profile.get(), guid), u"Search can't open this add-on.");
-    base::ThreadPool::PostTask(FROM_HERE, {base::MayBlock()},
-                               base::DoNothingWithBoundArgs(std::move(folder)));
-    std::move(done).Run(false);
-    return;
-  }
-  const base::FilePath keys = profile->GetPath().AppendASCII("Firefox Add-on Keys");
-  base::ThreadPool::PostTaskAndReplyWithResult(
-      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-      base::BindOnce(&Pack, std::move(folder), keys),
-      base::BindOnce(&OnPacked, profile, guid, std::move(done)));
+// ---- Updates ----
+
+network::mojom::URLLoaderFactory* Network(Profile* profile) {
+  return profile->GetDefaultStoragePartition()->GetURLLoaderFactoryForBrowserProcess().get();
 }
 
-void OnCopied(base::WeakPtr<Profile> profile,
-              const std::string& guid,
-              Done done,
-              Folder folder) {
-  if (!profile || !folder) {
-    Say(Find(profile.get(), guid), u"Search can't open this add-on.");
-    std::move(done).Run(false);
+std::unique_ptr<network::SimpleURLLoader> Ask(const GURL& url) {
+  constexpr net::NetworkTrafficAnnotationTag kWhy =
+      net::DefineNetworkTrafficAnnotation("search_firefox_addon_update", R"(
+        semantics {
+          sender: "Search"
+          description: "Looks for newer versions of add-ons from addons.mozilla.org."
+          trigger: "Now and then, if you have added any."
+          data: "The add-on's id."
+          destination: OTHER
+        }
+        policy {
+          cookies_allowed: NO
+          setting: "Remove the add-on."
+          policy_exception_justification: "Not implemented."
+        })");
+  auto request = std::make_unique<network::ResourceRequest>();
+  request->url = url;
+  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+  return network::SimpleURLLoader::Create(std::move(request), kWhy);
+}
+
+struct Installed {
+  std::string id;     // The engine's id for it.
+  std::string guid;   // Mozilla's.
+  std::string shown;  // The version, the way Mozilla writes it.
+  bool now = false;   // Whether you asked, so don't wait for the add-on to be idle.
+};
+
+const extensions::Extension* Get(Profile* profile, const std::string& id) {
+  return profile ? extensions::ExtensionRegistry::Get(profile)->GetInstalledExtension(id)
+                 : nullptr;
+}
+
+void OnUpdatePacked(base::WeakPtr<Profile> profile, const Installed& addon, Packed packed) {
+  const extensions::Extension* extension = Get(profile.get(), addon.id);
+  if (!extension || !packed.error.empty()) {
+    // The version you have stays as it is.
+    Discard(packed);
     return;
   }
-  const base::FilePath from = folder->GetPath().AppendASCII("addon.zip");
-  const base::FilePath to = folder->GetPath().AppendASCII("addon");
-  unzip::Unzip(unzip::LaunchUnzipper(), from, to, unzip::mojom::UnzipOptions::New(),
-               unzip::AllContents(), base::DoNothing(),
-               base::BindOnce(&OnUnzipped, profile, guid, std::move(done), std::move(folder)));
+  scoped_refptr<extensions::CrxInstaller> installer =
+      extensions::CrxInstaller::CreateSilent(profile.get());
+  installer->set_is_update(true);
+  installer->set_expected_id(addon.id);
+  installer->set_install_source(extension->location());
+  installer->InitializeCreationFlagsForUpdate(extension, extensions::Extension::NO_FLAGS);
+  installer->set_off_store_install_allow_reason(
+      extensions::CrxInstaller::OffStoreInstallAllowedBecausePref);
+  installer->set_delete_source(true);
+  installer->set_install_immediately(addon.now);
+  installer->InstallCrx(packed.crx);
+}
+
+void OnUpdateFetched(base::WeakPtr<Profile> profile,
+                     const Installed& addon,
+                     const std::string& hash,
+                     std::unique_ptr<network::SimpleURLLoader> loader,
+                     base::FilePath file) {
+  if (file.empty()) {
+    return;
+  }
+  if (!profile) {
+    base::ThreadPool::PostTask(FROM_HERE, {base::MayBlock()},
+                               base::GetDeleteFileCallback(file));
+    return;
+  }
+  Convert(profile.get(), file, hash, addon.guid,
+          base::BindOnce(&OnUpdatePacked, profile, addon));
+}
+
+void OnAnswer(base::WeakPtr<Profile> profile,
+              const Installed& addon,
+              std::unique_ptr<network::SimpleURLLoader> loader,
+              std::optional<std::string> body) {
+  const extensions::Extension* extension = Get(profile.get(), addon.id);
+  if (!extension || !body) {
+    return;
+  }
+  const std::optional<base::DictValue> answer =
+      base::JSONReader::ReadDict(*body, base::JSON_PARSE_RFC);
+  if (!answer) {
+    return;
+  }
+  const std::string* version = answer->FindStringByDottedPath("current_version.version");
+  const std::string* address = answer->FindStringByDottedPath("current_version.file.url");
+  const std::string* hash = answer->FindStringByDottedPath("current_version.file.hash");
+  if (!version || !address || !hash || !hash->starts_with("sha256:") ||
+      *version == addon.shown ||
+      base::Version(FixVersion(*version)).CompareTo(extension->version()) < 0) {
+    return;
+  }
+  const GURL url(*address);
+  if (!FromMozilla(url)) {
+    return;
+  }
+  std::unique_ptr<network::SimpleURLLoader> next = Ask(url);
+  network::SimpleURLLoader* file = next.get();
+  file->DownloadToTempFile(
+      Network(profile.get()),
+      base::BindOnce(&OnUpdateFetched, profile, addon, *hash, std::move(next)),
+      /*max_body_size=*/int64_t{200} * 1024 * 1024);
+}
+
+// The engine asks every time the app starts, which on a phone is often. Twice a day is plenty.
+bool IsDue(const base::FilePath& keys) {
+  const base::FilePath mark = keys.AppendASCII("last-check");
+  base::File::Info info;
+  const base::Time now = base::Time::Now();
+  if (base::GetFileInfo(mark, &info) && info.last_modified <= now &&
+      now - info.last_modified < base::Hours(12)) {
+    return false;
+  }
+  return base::CreateDirectory(keys) && base::WriteFile(mark, "");
+}
+
+void Check(base::WeakPtr<Profile> profile, std::vector<Installed> addons, bool due) {
+  if (!profile || !due) {
+    return;
+  }
+  for (const Installed& addon : addons) {
+    std::unique_ptr<network::SimpleURLLoader> loader = Ask(
+        GURL(base::StrCat({"https://addons.mozilla.org/api/v5/addons/addon/",
+                           base::EscapeAllExceptUnreserved(addon.guid), "/"})));
+    network::SimpleURLLoader* question = loader.get();
+    question->DownloadToString(
+        Network(profile.get()),
+        base::BindOnce(&OnAnswer, profile, addon, std::move(loader)),
+        network::SimpleURLLoader::kMaxBoundedStringDownloadSize);
+  }
 }
 
 }  // namespace
@@ -491,10 +675,33 @@ bool IsFirefoxAddon(const download::DownloadItem& item) {
 }
 
 void InstallFirefoxAddon(Profile* profile, download::DownloadItem* item, Done done) {
+  // addons.js puts the id after the #.
+  Convert(profile, item->GetFullPath(), std::string(),
+          base::UnescapeBinaryURLComponent(item->GetOriginalUrl().ref()),
+          base::BindOnce(&OnPacked, profile->GetWeakPtr(), item->GetGuid(), std::move(done)));
+}
+
+void UpdateFirefoxAddons(Profile* profile, bool now) {
+  std::vector<Installed> addons;
+  for (const auto& extension :
+       extensions::ExtensionRegistry::Get(profile)->GenerateInstalledExtensionsSet()) {
+    const std::string* guid = extension->manifest()->FindStringPath(kIdKey);
+    const std::string* shown = extension->manifest()->FindStringPath("version_name");
+    if (guid && !guid->empty()) {
+      addons.push_back({extension->id(), *guid, shown ? *shown : std::string(), now});
+    }
+  }
+  if (addons.empty()) {
+    return;
+  }
+  auto check = base::BindOnce(&Check, profile->GetWeakPtr(), std::move(addons));
+  if (now) {
+    std::move(check).Run(true);
+    return;
+  }
   base::ThreadPool::PostTaskAndReplyWithResult(
-      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-      base::BindOnce(&CopyIn, item->GetFullPath()),
-      base::BindOnce(&OnCopied, profile->GetWeakPtr(), item->GetGuid(), std::move(done)));
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
+      base::BindOnce(&IsDue, KeysOf(profile)), std::move(check));
 }
 
 }  // namespace search_app
