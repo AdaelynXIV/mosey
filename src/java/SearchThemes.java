@@ -34,7 +34,7 @@ public class SearchThemes {
     }
 
     static String colour() {
-        return prefs().getString("colour", "grey");
+        return prefs().getString("colour", "purple");
     }
 
     static boolean black() {

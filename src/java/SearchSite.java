@@ -2,14 +2,12 @@ package org.chromium.chrome.browser.search_app;
 
 import android.app.Activity;
 import android.app.Dialog;
-import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -121,16 +119,17 @@ public class SearchSite {
 
         ScrollView scroll = new ScrollView(mActivity);
         scroll.addView(mRows);
-        GradientDrawable back = new GradientDrawable();
-        back.setColor(SemanticColorUtils.getColorSurfaceContainer(mActivity));
-        back.setCornerRadius(px(28));
-        scroll.setBackground(back);
         mDialog.setContentView(scroll);
         Window window = mDialog.getWindow();
-        window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        SearchFrame.glass(window, mTab.isIncognito(), 28);
         window.setGravity(Gravity.BOTTOM);
-        window.getDecorView().setPadding(px(12), 0, px(12), px(12));
-        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        WindowManager.LayoutParams place = window.getAttributes();
+        place.width =
+                Math.min(px(480), mActivity.getWindow().getDecorView().getWidth() - 2 * px(12));
+        place.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        place.y = px(12);
+        place.dimAmount = 0.2f;
+        window.setAttributes(place);
         mDialog.show();
     }
 

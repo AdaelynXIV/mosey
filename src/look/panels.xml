@@ -1,0 +1,4 @@
+    <style name="Search.Side" parent="">
+        <item name="android:windowEnterAnimation">@anim/search_side_in</item>
+        <item name="android:windowExitAnimation">@anim/search_side_out</item>
+    </style>

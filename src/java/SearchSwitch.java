@@ -47,6 +47,8 @@ public class SearchSwitch extends ChromeSwitchPreference {
         if (pref() != null) return UserPrefs.get(profile()).getBoolean(pref());
         return switch (getKey()) {
             case "search_black" -> SearchThemes.black();
+            case "search_frame" -> SearchFrame.on();
+            case "search_sidebar" -> SearchSidebar.on();
             case "search_ads" ->
                     !WebsitePreferenceBridge.isCategoryEnabled(profile(), ContentSettingsType.ADS);
             case "search_sort_tabs" -> SearchTabs.isAutomatic();
@@ -66,6 +68,8 @@ public class SearchSwitch extends ChromeSwitchPreference {
         }
         switch (getKey()) {
             case "search_black" -> SearchThemes.setBlack(on);
+            case "search_frame" -> SearchFrame.setOn(on);
+            case "search_sidebar" -> SearchSidebar.setOn(on);
             case "search_ads" ->
                     WebsitePreferenceBridge.setCategoryEnabled(
                             profile(), ContentSettingsType.ADS, !on);

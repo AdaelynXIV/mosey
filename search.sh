@@ -140,18 +140,18 @@ trackers = "\n".join(f'        {{"{a}", "{b}"}},' for a, b in pairs)
 text = open(root + "links/clean_links.inc").read()
 text = text.replace("@@TRACKERS@@", "\n".join(f'    {{"{a}", "{b}"}},' for a, b in pairs))
 open("chrome/browser/search_app_clean_links.inc", "w").write(text)
-for name in ("SearchThemes", "SearchSettings", "SearchShortcutsSettings", "SearchSite", "SearchTabs", "SearchLinks", "SearchLinksSettings", "SearchSettingsBase", "SearchStart", "SearchStartSettings", "SearchSwitch", "SearchList", "SearchMotion"):
+for name in ("SearchThemes", "SearchSettings", "SearchShortcutsSettings", "SearchSite", "SearchTabs", "SearchLinks", "SearchLinksSettings", "SearchSettingsBase", "SearchStart", "SearchStartSettings", "SearchSwitch", "SearchList", "SearchMotion", "SearchFrame", "SearchSidebar"):
     text = open(f"{root}java/{name}.java").read().replace("@@SITES@@", rows).replace("@@TRACKERS@@", trackers)
     open(f"$S/{name}.java", "w").write(text)
 PY
-change chrome/android/chrome_java_sources.gni 's|^  "java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java",|&\n  "java/src/org/chromium/chrome/browser/search_app/SearchLinks.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchList.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchMotion.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSwitch.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchLinksSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettingsBase.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchStart.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchStartSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchShortcutsSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSite.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchTabs.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchThemes.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java",|'
+change chrome/android/chrome_java_sources.gni 's|^  "java/src/org/chromium/chrome/browser/about_settings/AboutChromeSettings.java",|&\n  "java/src/org/chromium/chrome/browser/search_app/SearchFrame.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSidebar.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchLinks.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchList.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchMotion.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSwitch.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchLinksSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSettingsBase.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchStart.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchStartSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchShortcutsSettings.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchSite.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchTabs.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchThemes.java",\n  "java/src/org/chromium/chrome/browser/search_app/SearchUpdates.java",|'
 R=chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsFragmentRegistry.java
 change $R 's|^        registerMapping("/homepage", HomepageSettings.class);|&\n        registerMapping("/searchFeatures", org.chromium.chrome.browser.search_app.SearchSettings.class);\n        registerMapping("/searchLinks", org.chromium.chrome.browser.search_app.SearchLinksSettings.class);\n        registerMapping("/searchStart", org.chromium.chrome.browser.search_app.SearchStartSettings.class);\n        registerMapping("/searchShortcuts", org.chromium.chrome.browser.search_app.SearchShortcutsSettings.class);|'
 python3 - <<PY
 import os
 path = "chrome/android/java/res/values/styles.xml"
 text = open(path).read()
-black = open(os.environ["SCRIPT_DIR"] + "/src/look/black.xml").read()
+black = "".join(open(os.environ["SCRIPT_DIR"] + "/src/look/" + name).read() for name in ("black.xml", "panels.xml"))
 assert text.count("</resources>") == 1
 open(path, "w").write(text.replace("</resources>", black + "</resources>"))
 PY
@@ -319,3 +319,8 @@ if "import android.view.ViewTreeObserver;" not in text:
     change("import android.view.ViewGroup;\n", "import android.view.ViewGroup;\nimport android.view.ViewTreeObserver;\n")
 open(path, "w").write(text)
 PY
+
+# ---- The look ----
+cp $SCRIPT_DIR/src/res/anim/*.xml chrome/android/java/res/anim/
+change chrome/android/chrome_java_resources.gni 's|^  "java/res/anim/activity_open_enter.xml",|&\n  "java/res/anim/search_side_in.xml",\n  "java/res/anim/search_side_out.xml",|'
+python3 $SCRIPT_DIR/ci/look.py

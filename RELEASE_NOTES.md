@@ -1,8 +1,6 @@
-- **Peek.** Hold a link and choose Peek to look at the page in a panel over the one you're on. In Settings > Links you can make holding a link go straight there.
-- **Clean links.** Tracking is taken out of links when you open, copy or share them.
-- **No more AMP.** AMP pages open as the site's own page instead.
-- **Links and apps.** Mosey now asks before a link opens in an app. You can choose to always open the app or always stay, for all sites or for one from This site in the menu.
-- **Your own start page.** Add a picture, pin sites, and hide the parts you don't want.
-- **New settings.** Everything is sorted by what it's about, each page says what's in it, and rows have icons. The search box now finds Mosey's own settings too, also by other words, such as "adblock" or "wallpaper".
-- **New menu.** This site is at the top, followed by tabs, your history and bookmarks, and the page you're on. Things you use less are in submenus.
-- **More movement.** Rows in the menu and in Settings slide in when you open them.
+**New look**
+- Pages are cards in a frame that takes the colour of your theme. The frame keeps its colour on every site.
+- The tab button opens a sidebar with your pinned sites, tabs and groups. Swipe it left to put it away. All your tabs in a grid are one tap further.
+- The sidebar, the menu and This site are made of glass, on phones with Android 12 or newer.
+- The default colour is now purple. You can change it in Settings > Appearance.
+- Don't like the frame or the sidebar? Turn them off in Settings > Appearance and Settings > Tabs.

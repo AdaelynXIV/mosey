@@ -118,7 +118,7 @@ def row(kind, key, title, about="", words="", order=None):
 path = "chrome/android/java/res/xml/appearance_preferences.xml"
 text = open(path).read()
 text = re.sub(
-    r'android:order="([1-9])"', lambda m: f'android:order="{int(m[1]) + 2}"', text)
+    r'android:order="([1-9])"', lambda m: f'android:order="{int(m[1]) + 3}"', text)
 text = text.replace(
     'xmlns:android="http://schemas.android.com/apk/res/android"',
     'xmlns:android="http://schemas.android.com/apk/res/android"\n'
@@ -126,11 +126,17 @@ text = text.replace(
 new = row("SearchList", "search_colour", "Colour", words="theme, accent, wallpaper", order=1)
 new += row("SearchSwitch", "search_black", "Black background in dark mode",
            "Uses less battery on AMOLED screens", "oled, theme", order=2)
+new += row("SearchSwitch", "search_frame", "Frame around pages",
+           "Pages sit in the colour of your theme with round corners. When this is off, they go all the "
+           "way to the sides.", "border, edge, card", order=3)
 open(path, "w").write(text.replace("\n</PreferenceScreen>", new + "\n</PreferenceScreen>"))
 
 path = "chrome/android/features/tab_ui/java/res/xml/tabs_settings.xml"
 text = open(path).read()
-new = row("SearchSwitch", "search_sort_tabs", "Sort tabs into groups when Mosey starts",
+new = row("SearchSwitch", "search_sidebar", "Show tabs in a sidebar",
+          "The tab button opens your pinned sites and tabs at the side. When this is off, it opens all "
+          "tabs in a grid.", "vertical tabs, drawer, grid")
+new += row("SearchSwitch", "search_sort_tabs", "Sort tabs into groups when Mosey starts",
           "Puts loose tabs in groups such as Social media, Shopping and NSFW. You can also sort from "
           "the menu where you see all your tabs.", "category, organise")
 at = text.index("    <org.chromium")
