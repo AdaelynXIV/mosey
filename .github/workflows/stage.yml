@@ -14,12 +14,20 @@ jobs:
       done: ${{ steps.compile.outputs.done }}
     env:
       GH_TOKEN: ${{ github.token }}
+      WORK: /home/runner/work/search-chromium/search-chromium
     steps:
       - run: echo "JOB_START=$(date +%s)" >> $GITHUB_ENV
       - uses: actions/checkout@v5
+      # Compiled files only count in the folder they were made in, and GitHub names that after the repository.
+      - name: Work in the same folder whatever the repository is called
+        run: |
+          mkdir -p "$WORK"
+          [ "$WORK" = "$GITHUB_WORKSPACE" ] || sudo mount --bind "$GITHUB_WORKSPACE" "$WORK"
       - name: Get the source ready
+        working-directory: ${{ env.WORK }}
         run: bash ci/prepare.sh
       - name: Carry on from the last job
+        working-directory: ${{ env.WORK }}
         run: |
           id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=state&per_page=50" --jq '[.artifacts[]|select(.expired|not)]|sort_by(.created_at)|last|.id // empty')
           if [ -n "$id" ]; then
@@ -36,6 +44,7 @@ jobs:
           du -sh out/Default
       - name: Compile
         id: compile
+        working-directory: ${{ env.WORK }}
         run: |
           rc=0; bash ci/compile.sh || rc=$?
           echo "rc=$rc" >> $GITHUB_OUTPUT
@@ -43,6 +52,7 @@ jobs:
           [ $rc -eq 0 ] || [ $rc -eq 124 ]
       - name: Pack the compiled files
         id: pack
+        working-directory: ${{ env.WORK }}
         if: ${{ !cancelled() && steps.compile.outputs.rc != '' && steps.compile.outputs.rc != '3' }}
         run: |
           cd chromium/src
